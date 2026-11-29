@@ -177,7 +177,7 @@ sequenceDiagram
     end
     D-->>N: ready
     N->>N: restoreVoiceSessions
-    Note right of N: 掃描現在在語音頻道的人，建立近似 session
+    Note right of N: 掃描現在在語音頻道的人，建立近似 session，並各寫一列 session_restored
     N->>T: 讀取 Config 分頁（NICKNAME）
 ```
 

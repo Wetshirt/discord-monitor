@@ -15,7 +15,6 @@ const VoiceSessionManager = require('./lib/utils/VoiceSessionManager');
 const restoreVoiceSessions = require('./lib/utils/restoreVoiceSessions');
 const createShutdownHandler = require('./lib/common/shutdown');
 const { loadCommands } = require('./lib/common/commands');
-const { getCurrentTime } = require('./lib/common/date.js');
 const { runHealthCheck } = require('./lib/common/healthCheck');
 
 // Run startup health checks
@@ -58,7 +57,12 @@ client.on('ready', async () => {
   console.log(`Logged in as ${client.user.tag}!`);
 
   // People already in voice have no session after a restart; start theirs now (approximate)
-  restoreVoiceSessions(client, getCurrentTime());
+  try {
+    await restoreVoiceSessions(client);
+  } catch (error) {
+    // never let this take the bot down: an unhandled rejection would end the process
+    console.error('[Restore] Failed to restore voice sessions:', error);
+  }
 
   // Load initial config from Google Sheets
   try {
