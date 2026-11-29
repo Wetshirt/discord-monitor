@@ -8,11 +8,14 @@ const messageReactionAddHandler = require('./events/messageReactionAdd');
 const messageDeleteHandler = require('./events/messageDelete');
 const interactionCreateHandler = require('./events/interactionCreate');
 const guildMemberUpdateHandler = require('./events/guildMemberUpdate');
+const guildMemberAddHandler = require('./events/guildMemberAdd');
+const guildMemberRemoveHandler = require('./events/guildMemberRemove');
 const { getConfig } = require('./lib/google-sheet/googleSheet.js');
 const path = require('path');
 const { Collection } = require('discord.js');
 const VoiceSessionManager = require('./lib/utils/VoiceSessionManager');
 const restoreVoiceSessions = require('./lib/utils/restoreVoiceSessions');
+const { syncServerRoster } = require('./lib/event-log/roster');
 const createShutdownHandler = require('./lib/common/shutdown');
 const { loadCommands } = require('./lib/common/commands');
 const { runHealthCheck } = require('./lib/common/healthCheck');
@@ -72,6 +75,13 @@ client.on('ready', async () => {
   } catch (error) {
     console.error('[Config] Failed to load initial configuration:', error);
   }
+
+  // Everybody on the server goes into the members tab, also the people who never connect to voice
+  try {
+    await syncServerRoster(client);
+  } catch (error) {
+    console.error('[Roster] Failed to sync the members of the server:', error);
+  }
 });
 
 // Triggered whenever a user’s voice state changes in any guild channel.
@@ -98,6 +108,10 @@ client.on('interactionCreate', (interaction) => {
 
 // Triggered whenever a guild member is updated (nickname changes, role changes, etc.)
 client.on('guildMemberUpdate', guildMemberUpdateHandler);
+
+// Triggered when somebody joins or leaves the server: the members tab follows
+client.on('guildMemberAdd', guildMemberAddHandler);
+client.on('guildMemberRemove', guildMemberRemoveHandler);
 
 // `docker stop` sends SIGTERM: leave a trace of the running voice sessions before the process ends
 const shutdown = createShutdownHandler({ client });

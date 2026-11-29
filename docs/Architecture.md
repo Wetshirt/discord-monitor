@@ -179,6 +179,8 @@ sequenceDiagram
     N->>N: restoreVoiceSessions
     Note right of N: 掃描現在在語音頻道的人，建立近似 session，並各寫一列 session_restored
     N->>T: 讀取 Config 分頁（NICKNAME）
+    N->>D: 要整個伺服器的成員名單
+    N->>T: 同步 members 分頁（沒有變動就不寫）
 ```
 
 **為什麼要補建 session？** bot 剛啟動時記憶體是空的，但可能已經有人在語音裡。不補的話，他們離開時只能是 `Duration: N/A`。補建的 session 起點是 bot 啟動時間，所以時長只是「至少這麼久」，會標記為近似（`approx`）。詳見 [voice-session.md](specs/voice-session.md)。
