@@ -25,13 +25,14 @@ function setup(initialHeaders) {
     addRows: jest.fn(async () => {}),
   };
   const { GoogleSpreadsheet } = require('google-spreadsheet');
-  GoogleSpreadsheet.mockImplementation(() => ({
+  const doc = {
     loadInfo: jest.fn(async () => {}),
     sheetsByIndex: [{}, logSheet],
     sheetsByTitle: {},
-  }));
-  const { createLoggingInfo } = require('../lib/google-sheet/googleSheet.js');
-  return { createLoggingInfo, logSheet };
+  };
+  GoogleSpreadsheet.mockImplementation(() => doc);
+  const { createLoggingInfo, getConfig } = require('../lib/google-sheet/googleSheet.js');
+  return { createLoggingInfo, getConfig, logSheet, doc };
 }
 
 describe('createLoggingInfo with structured fields', () => {
@@ -98,5 +99,79 @@ describe('createLoggingInfo with structured fields', () => {
     expect(logSheet.addRows).toHaveBeenCalledWith([
       { id: 'user1', username: 'Nick', online: '2026/5/9 下午4:00:00', action: 'message' },
     ]);
+  });
+});
+
+describe('Sheets requests are not repeated for every row', () => {
+  const write = (createLoggingInfo, n) =>
+    createLoggingInfo(`user${n}`, 'Nick', '2026/5/9 下午4:00:00', 'enter channel', structured);
+
+  test('the sheet info and the header row are loaded once, however many rows are written', async () => {
+    const { createLoggingInfo, logSheet, doc } = setup(LEGACY_HEADERS);
+
+    await write(createLoggingInfo, 1);
+    await write(createLoggingInfo, 2);
+    await write(createLoggingInfo, 3);
+
+    expect(doc.loadInfo).toHaveBeenCalledTimes(1);
+    expect(logSheet.loadHeaderRow).toHaveBeenCalledTimes(1);
+    expect(logSheet.addRows).toHaveBeenCalledTimes(3);
+  });
+
+  test('rows written at the same moment share one header check, so the header is added only once', async () => {
+    const { createLoggingInfo, logSheet, doc } = setup(LEGACY_HEADERS);
+    // slow, like the real API: nothing is resolved until every row has already asked
+    logSheet.loadHeaderRow.mockImplementation(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+    await Promise.all([write(createLoggingInfo, 1), write(createLoggingInfo, 2), write(createLoggingInfo, 3)]);
+
+    expect(doc.loadInfo).toHaveBeenCalledTimes(1);
+    expect(logSheet.loadHeaderRow).toHaveBeenCalledTimes(1);
+    expect(logSheet.setHeaderRow).toHaveBeenCalledTimes(1);
+    expect(logSheet.addRows).toHaveBeenCalledTimes(3);
+  });
+
+  test('a failed header check is not remembered: the next row tries again and succeeds', async () => {
+    const { createLoggingInfo, logSheet } = setup(LEGACY_HEADERS);
+    logSheet.setHeaderRow.mockRejectedValueOnce(new Error('temporary outage'));
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    await write(createLoggingInfo, 1); // header cannot be added: legacy row only
+    await write(createLoggingInfo, 2); // outage is over
+
+    expect(logSheet.setHeaderRow).toHaveBeenCalledTimes(2);
+    expect(logSheet.addRows).toHaveBeenLastCalledWith([expect.objectContaining({ id: 'user2', ...structured })]);
+    jest.restoreAllMocks();
+  });
+
+  test('a failed loadInfo is not remembered either', async () => {
+    const { createLoggingInfo, logSheet, doc } = setup(LEGACY_HEADERS);
+    doc.loadInfo.mockRejectedValueOnce(new Error('network down'));
+
+    await expect(write(createLoggingInfo, 1)).rejects.toThrow('network down');
+    await write(createLoggingInfo, 2);
+
+    expect(doc.loadInfo).toHaveBeenCalledTimes(2);
+    expect(logSheet.addRows).toHaveBeenCalledTimes(1);
+  });
+
+  test('a sheet that did not exist yet is found after one reload, without reloading on every call', async () => {
+    const { getConfig, doc } = setup(LEGACY_HEADERS);
+    const configSheet = {
+      getRows: jest.fn(async () => [{ get: (col) => (col === 'Key' ? 'NICKNAME' : 'Nick') }]),
+    };
+    // Config is added to the spreadsheet after the bot has started
+    doc.loadInfo.mockImplementation(async () => {
+      if (doc.loadInfo.mock.calls.length >= 3) doc.sheetsByTitle.Config = configSheet;
+    });
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+
+    expect(await getConfig()).toEqual({}); // load + one reload, still not there (diagnostic is printed)
+    expect(await getConfig()).toEqual({ NICKNAME: 'Nick' }); // looked again, now it exists
+    await getConfig(); // found straight away, no more reloading
+
+    expect(doc.loadInfo).toHaveBeenCalledTimes(3);
+    jest.restoreAllMocks();
   });
 });
