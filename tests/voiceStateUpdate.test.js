@@ -91,4 +91,79 @@ describe('voiceStateUpdate structured logging', () => {
     const [, , online, , structured] = createLoggingInfo.mock.calls[0];
     expect(online).toBe(new Date(structured.ts_utc).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' }));
   });
+
+  test('moving between channels writes a voice_move event pointing at the new channel', async () => {
+    const client = makeClient();
+    const member = makeMember();
+    const guild = { id: 'guild-1' };
+
+    await voiceStateUpdate(
+      { channelId: 'channel-A', member, guild, client },
+      { channelId: 'channel-B', member, guild, client }
+    );
+
+    expect(createLoggingInfo).toHaveBeenCalledTimes(1);
+    expect(createLoggingInfo).toHaveBeenCalledWith(
+      'user1',
+      'Nick',
+      expect.any(String),
+      'move channel',
+      {
+        event_type: 'voice_move',
+        channel_id: 'channel-B',
+        ts_utc: '2026-05-09T08:00:00.000Z',
+        payload: JSON.stringify({ guild_id: 'guild-1', from_channel_id: 'channel-A' }),
+      }
+    );
+    // Moving is not a new connection, so "last connect" stays untouched
+    expect(updateRow).not.toHaveBeenCalled();
+  });
+
+  test('the duration on leave covers the time before the move, as one session', async () => {
+    const client = makeClient();
+    const member = makeMember();
+    const guild = { id: 'guild-1' };
+
+    jest.setSystemTime(new Date('2026-05-09T10:00:00.000Z')); // 18:00 Taipei
+    await voiceStateUpdate(
+      { channelId: null, client },
+      { channelId: 'channel-A', member, guild, client }
+    );
+    jest.setSystemTime(new Date('2026-05-09T10:10:00.000Z'));
+    await voiceStateUpdate(
+      { channelId: 'channel-A', member, guild, client },
+      { channelId: 'channel-B', member, guild, client }
+    );
+    jest.setSystemTime(new Date('2026-05-09T10:30:00.000Z'));
+    createLoggingInfo.mockClear();
+    await voiceStateUpdate(
+      { channelId: 'channel-B', member, guild, client },
+      { channelId: null, member, guild, client }
+    );
+
+    expect(createLoggingInfo).toHaveBeenCalledWith(
+      'user1',
+      'Nick',
+      expect.any(String),
+      'leave channel (Duration: 0 小時 30 分鐘 0 秒)',
+      expect.objectContaining({ event_type: 'voice_leave', channel_id: 'channel-B' })
+    );
+  });
+
+  test.each([
+    ['mute / deafen / stream inside the same channel', 'channel-A', 'channel-A'],
+    ['a state change while not in any channel', null, null],
+  ])('writes nothing for %s', async (_label, from, to) => {
+    const client = makeClient();
+    const member = makeMember();
+    const guild = { id: 'guild-1' };
+
+    await voiceStateUpdate(
+      { channelId: from, member, guild, client },
+      { channelId: to, member, guild, client }
+    );
+
+    expect(createLoggingInfo).not.toHaveBeenCalled();
+    expect(updateRow).not.toHaveBeenCalled();
+  });
 });

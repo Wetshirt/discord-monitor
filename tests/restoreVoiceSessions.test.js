@@ -135,4 +135,30 @@ describe('restoreVoiceSessions', () => {
       expect.objectContaining({ payload: JSON.stringify({ guild_id: 'guild-1' }) })
     );
   });
+
+  test('a restored session stays approximate when the person moves to another channel before leaving', async () => {
+    const client = makeClient({ 'guild-1': [{ id: 'user1', channelId: 'channel-A' }] });
+    restoreVoiceSessions(client, BOT_START_TEXT);
+
+    const member = { id: 'user1', nickname: 'Nick-user1', user: { username: 'user1' } };
+    const guild = { id: 'guild-1' };
+    jest.setSystemTime(new Date('2026-11-29T10:05:00.000Z'));
+    await voiceStateUpdate(
+      { channelId: 'channel-A', member, guild, client },
+      { channelId: 'channel-B', member, guild, client }
+    );
+    jest.setSystemTime(new Date('2026-11-29T10:12:00.000Z'));
+    createLoggingInfo.mockClear();
+    await userLeaves(client, 'user1', 'channel-B');
+
+    expect(createLoggingInfo).toHaveBeenCalledWith(
+      'user1',
+      'Nick-user1',
+      expect.any(String),
+      'leave channel (Duration: 0 小時 12 分鐘 0 秒 (approx, bot restarted))',
+      expect.objectContaining({
+        payload: JSON.stringify({ guild_id: 'guild-1', approx: true }),
+      })
+    );
+  });
 });

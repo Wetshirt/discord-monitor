@@ -1,6 +1,6 @@
 # Voice Session 規格
 
-語音 session 的行為定義。目前只涵蓋「bot 重啟時當下已在語音的人」（issue #15），其餘情境（SIGTERM 收尾、換頻道）由 #16、#17 補上，完整版由 #20 整理。
+語音 session 的行為定義。目前只涵蓋「bot 重啟時當下已在語音的人」（issue #15），換頻道（#17）已補上，SIGTERM 收尾由 #16 補上，完整版由 #20 整理。
 
 ## 定義
 
@@ -18,6 +18,8 @@
 | 近似 session 離開 | `Duration: 0 小時 12 分鐘 0 秒 (approx, bot restarted)`，`payload` 含 `approx: true` |
 | 已經有 session 的人再被掃描到（例如重新連線後 `ready` 再次觸發） | 不覆蓋，保留真實的開始時間 |
 | 近似 session 結束後，同一個人再加入並離開 | 精確時長，不帶近似標記 |
+| 換頻道（從頻道 A 到頻道 B） | 寫入 `voice_move`，**同一個 session 繼續累計**，離開時的時長包含換頻道前的時間；近似 session 換頻道後仍然是近似 |
+| 同一頻道內的狀態變化（靜音、開直播等） | 不產生事件，session 不受影響 |
 
 ## 近似值的語意
 
