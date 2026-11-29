@@ -13,7 +13,7 @@ For how the pieces fit together see [docs/Architecture.md](docs/Architecture.md)
 ## Tech Stack
 - **Runtime**: Node.js 18 (the production image is `node:18.20.2`).
 - **Discord**: `discord.js` v14.
-- **Storage**: Google Sheets via `google-spreadsheet` v4 and `google-auth-library`. A database is planned (see Roadmap).
+- **Storage**: Google Sheets via `google-spreadsheet` v4 and `google-auth-library`. A database is deliberately deferred (see [ADR 0003](docs/adr/0003-sheet-first-analytics.md)).
 - **Tests**: Jest. **Lint**: ESLint.
 - **Deployment**: Docker image built by GitHub Actions, pushed to a self-hosted Harbor registry, run on one server.
 - **Utilities**: `axios` (nickname change), `dotenv`.
@@ -55,12 +55,15 @@ For how the pieces fit together see [docs/Architecture.md](docs/Architecture.md)
 ## Roadmap
 Tracked as GitHub milestones. Done: slash commands, nickname monitoring, dynamic config from the `Config` sheet, startup health check, structured event log (M1), voice session fixes (M2, in observation: #18).
 
+Analysis stays in Google Sheets for now ([ADR 0003](docs/adr/0003-sheet-first-analytics.md)): the bot keeps a few derived tabs, and two outputs read them, Discord slash commands (private replies, maintainer only) and a Sheet dashboard.
+
 | Milestone | Goal | Status |
 |---|---|---|
 | M1 Structured events | Structured fields on every event, dual-write | Done |
-| M2 Voice session fixes | Restart recovery, shutdown wrap-up, moves | Done, observing for a week (#18) |
-| M3 Specs and process | Specs, ADRs, `CLAUDE.md` | In progress |
-| M4 Storage abstraction | Handlers stop depending on `googleSheet.js` (#22) | Next |
-| M5 Database and analysis | SQLite/Postgres, Metabase/Grafana, read-only views for AI (#23–#28) | Planned |
+| M2 Voice session fixes | Restart recovery, shutdown wrap-up, moves | Done, observing (#18) |
+| M3 Specs and process | Specs, ADRs, `CLAUDE.md`, architecture doc | Done |
+| M4 Data foundation and commands | `session_restored` event, `sessions` and `members` tabs, then `/voice-hours`, `/who-is-online` and the other questions as commands | Next |
+| M5 Sheet dashboard and AI access | Dropdown controls, formulas, charts created through the Sheets API; a de-identified read-only tab for AI | Planned |
+| Deferred | Database, Grafana, storage abstraction (#22, #24, #25). Revisit when the triggers in ADR 0003 happen | Not planned |
 
 Open risks and known gaps: #32 (deletes of uncached messages are not logged), #34 (nickname changing uses a user-account token, which Discord's terms forbid).
