@@ -1,5 +1,6 @@
 const { updateRow, createLoggingInfo } = require('../lib/google-sheet/googleSheet.js');
 const { getCurrentTime } = require('../lib/common/date.js');
+const { buildStructuredFields } = require('../lib/event-log/structuredFields.js');
 
 /**
  * Get a user's display name:
@@ -13,7 +14,8 @@ function getDisplayName(member) {
 }
 
 module.exports = async (oldState, newState) => {
-  const now = getCurrentTime();
+  const occurredAt = new Date();
+  const now = getCurrentTime(occurredAt);
   const client = newState.client || oldState.client;
   const voiceManager = client.voiceManager;
 
@@ -30,7 +32,12 @@ module.exports = async (oldState, newState) => {
     }
 
     await updateRow(member.id, name, now);
-    await createLoggingInfo(member.id, name, now, 'enter channel');
+    await createLoggingInfo(member.id, name, now, 'enter channel', buildStructuredFields({
+      eventType: 'voice_join',
+      channelId: newState.channelId,
+      guildId: newState.guild?.id,
+      occurredAt,
+    }));
     return;
   }
 
@@ -49,7 +56,12 @@ module.exports = async (oldState, newState) => {
     }
 
     await updateRow(member.id, name, now);
-    await createLoggingInfo(member.id, name, now, `leave channel (Duration: ${duration})`);
+    await createLoggingInfo(member.id, name, now, `leave channel (Duration: ${duration})`, buildStructuredFields({
+      eventType: 'voice_leave',
+      channelId: oldState.channelId,
+      guildId: oldState.guild?.id,
+      occurredAt,
+    }));
     return;
   }
 
