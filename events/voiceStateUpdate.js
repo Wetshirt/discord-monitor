@@ -1,5 +1,7 @@
 const { updateRow } = require('../lib/google-sheet/googleSheet.js');
 const { logEvent } = require('../lib/event-log/logEvent.js');
+const { logSession } = require('../lib/event-log/logSession.js');
+const { trackMember } = require('../lib/event-log/members.js');
 const { getCurrentTime } = require('../lib/common/date.js');
 const { buildStructuredFields } = require('../lib/event-log/structuredFields.js');
 
@@ -29,7 +31,7 @@ module.exports = async (oldState, newState) => {
     
     // Record join time
     if (voiceManager) {
-      voiceManager.onJoin(member.id, now);
+      voiceManager.onJoin(member.id, now, { startedAt: occurredAt, channelId: newState.channelId });
     }
 
     await updateRow(member.id, name, now);
@@ -39,6 +41,7 @@ module.exports = async (oldState, newState) => {
       guildId: newState.guild?.id,
       occurredAt,
     }));
+    await trackMember(member.id, name);
     return;
   }
 
@@ -52,8 +55,9 @@ module.exports = async (oldState, newState) => {
     // Calculate duration
     let duration = 'N/A';
     let approx = false;
+    let session = null;
     if (voiceManager) {
-      const session = voiceManager.onLeave(member.id, now);
+      session = voiceManager.onLeave(member.id, now);
       if (session) {
         duration = session.duration;
         approx = session.approx;
@@ -71,6 +75,18 @@ module.exports = async (oldState, newState) => {
       occurredAt,
       approx,
     }));
+    // A stay the bot saw from the start is also one row in the sessions tab
+    if (session) {
+      await logSession({
+        userId: member.id,
+        name,
+        session,
+        endedAt: occurredAt,
+        endChannelId: oldState.channelId,
+        endedBy: 'leave',
+      });
+    }
+    await trackMember(member.id, name);
     return;
   }
 
@@ -81,6 +97,8 @@ module.exports = async (oldState, newState) => {
 
     console.log(`[${now}] ↔️ Move: ${name}`);
 
+    if (voiceManager) voiceManager.onMove(member.id);
+
     await logEvent(member.id, name, now, 'move channel', buildStructuredFields({
       eventType: 'voice_move',
       channelId: newState.channelId,
@@ -88,6 +106,7 @@ module.exports = async (oldState, newState) => {
       occurredAt,
       payload: { from_channel_id: oldState.channelId },
     }));
+    await trackMember(member.id, name);
     return;
   }
 

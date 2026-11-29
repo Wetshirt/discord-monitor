@@ -1,6 +1,6 @@
 const closeVoiceSessions = require('../lib/utils/closeVoiceSessions');
 const VoiceSessionManager = require('../lib/utils/VoiceSessionManager');
-const { createLoggingInfo } = require('../lib/google-sheet/googleSheet.js');
+const { createLoggingInfo, appendToTab } = require('../lib/google-sheet/googleSheet.js');
 
 jest.mock('../lib/google-sheet/googleSheet.js');
 
@@ -101,5 +101,29 @@ describe('closeVoiceSessions', () => {
         payload: JSON.stringify({ guild_id: 'guild-1', reason: 'bot_shutdown', approx: true }),
       })
     );
+  });
+
+  test('each session cut short by the shutdown also gets its row in the sessions tab', async () => {
+    const client = makeClient({ 'guild-1': [makeVoiceState('user1', 'channel-B')] });
+    client.voiceManager.onJoin('user1', '2026/5/9 下午6:00:00', {
+      startedAt: new Date('2026-05-09T10:00:00.000Z'),
+      channelId: 'channel-A',
+    });
+    client.voiceManager.onMove('user1');
+
+    await closeVoiceSessions(client, SHUTDOWN_AT);
+
+    expect(appendToTab).toHaveBeenCalledTimes(1);
+    expect(appendToTab).toHaveBeenCalledWith('sessions', expect.any(Array), expect.objectContaining({
+      user_id: 'user1',
+      name: 'Nick-user1',
+      start_utc: '2026-05-09T10:00:00.000Z',
+      end_utc: '2026-05-09T10:12:00.000Z',
+      start_channel_id: 'channel-A',
+      end_channel_id: 'channel-B',
+      moves: 1,
+      hours: 0.2,
+      ended_by: 'bot_shutdown',
+    }));
   });
 });

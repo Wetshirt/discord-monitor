@@ -1,8 +1,10 @@
 const voiceStateUpdate = require('../events/voiceStateUpdate');
 const VoiceSessionManager = require('../lib/utils/VoiceSessionManager');
-const { updateRow, createLoggingInfo } = require('../lib/google-sheet/googleSheet.js');
+const { updateRow, createLoggingInfo, appendToTab } = require('../lib/google-sheet/googleSheet.js');
+const { trackMember } = require('../lib/event-log/members.js');
 
 jest.mock('../lib/google-sheet/googleSheet.js');
+jest.mock('../lib/event-log/members.js');
 
 const NOW = new Date('2026-05-09T08:00:00.000Z');
 
@@ -165,5 +167,89 @@ describe('voiceStateUpdate structured logging', () => {
 
     expect(createLoggingInfo).not.toHaveBeenCalled();
     expect(updateRow).not.toHaveBeenCalled();
+  });
+
+  describe('the sessions tab', () => {
+    const guild = { id: 'guild-1' };
+
+    test('a finished stay becomes one row with where and when it started and ended', async () => {
+      const client = makeClient();
+      const member = makeMember();
+
+      await voiceStateUpdate({ channelId: null, client }, { channelId: 'channel-A', member, guild, client });
+      jest.setSystemTime(new Date('2026-05-09T09:00:00.000Z'));
+      await voiceStateUpdate({ channelId: 'channel-A', member, guild, client }, { channelId: null, member, guild, client });
+
+      expect(appendToTab).toHaveBeenCalledTimes(1);
+      expect(appendToTab).toHaveBeenCalledWith('sessions', expect.any(Array), {
+        user_id: 'user1',
+        name: 'Nick',
+        start_utc: '2026-05-09T08:00:00.000Z',
+        end_utc: '2026-05-09T09:00:00.000Z',
+        start_channel_id: 'channel-A',
+        end_channel_id: 'channel-A',
+        moves: 0,
+        hours: 1,
+        approx: false,
+        ended_by: 'leave',
+        date: '2026-05-09',
+        weekday: '週六',
+        hour: 16,
+      });
+    });
+
+    test('moving to another channel does not start a new row: it is counted and the row says where it ended', async () => {
+      const client = makeClient();
+      const member = makeMember();
+
+      await voiceStateUpdate({ channelId: null, client }, { channelId: 'channel-A', member, guild, client });
+      jest.setSystemTime(new Date('2026-05-09T08:30:00.000Z'));
+      await voiceStateUpdate({ channelId: 'channel-A', member, guild, client }, { channelId: 'channel-B', member, guild, client });
+      jest.setSystemTime(new Date('2026-05-09T09:00:00.000Z'));
+      await voiceStateUpdate({ channelId: 'channel-B', member, guild, client }, { channelId: null, member, guild, client });
+
+      expect(appendToTab).toHaveBeenCalledTimes(1);
+      expect(appendToTab).toHaveBeenCalledWith('sessions', expect.any(Array), expect.objectContaining({
+        start_channel_id: 'channel-A',
+        end_channel_id: 'channel-B',
+        moves: 1,
+        hours: 1,
+      }));
+    });
+
+    test('someone the bot never saw join leaves without a row: there is no start to record', async () => {
+      const client = makeClient();
+      const member = makeMember();
+
+      await voiceStateUpdate({ channelId: 'channel-A', member, guild, client }, { channelId: null, member, guild, client });
+
+      expect(appendToTab).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the members tab', () => {
+    const guild = { id: 'guild-1' };
+
+    test.each([
+      ['joins', { channelId: null }, { channelId: 'channel-A' }],
+      ['leaves', { channelId: 'channel-A' }, { channelId: null }],
+      ['moves', { channelId: 'channel-A' }, { channelId: 'channel-B' }],
+    ])('is told the latest name of a person who %s', async (_what, before, after) => {
+      const client = makeClient();
+      const member = makeMember('user1', 'Nick');
+
+      await voiceStateUpdate({ ...before, member, guild, client }, { ...after, member, guild, client });
+
+      expect(trackMember).toHaveBeenCalledWith('user1', 'Nick');
+    });
+
+    test('is not bothered by changes inside the same channel', async () => {
+      const client = makeClient();
+      const member = makeMember();
+
+      await voiceStateUpdate({ channelId: 'channel-A', member, guild, client }, { channelId: 'channel-A', member, guild, client });
+
+      expect(trackMember).not.toHaveBeenCalled();
+    });
   });
 });
