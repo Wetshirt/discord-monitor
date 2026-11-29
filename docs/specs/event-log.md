@@ -1,6 +1,6 @@
 # Event Log 規格
 
-事件資料的長期資料契約。目前只涵蓋語音事件（issue #12），其餘事件由 #13 補上，完整版由 #19 整理。
+事件資料的長期資料契約。涵蓋語音事件（#12）與其餘事件（#13），完整版由 #19 整理。
 
 ## 雙寫期間的格式
 
@@ -27,14 +27,28 @@ log 分頁（Sheet 第二個分頁）每個事件一列。舊欄位保持不變�
 
 ## 事件類型
 
-| `event_type` | 觸發 | `channel_id` | `payload` |
-|---|---|---|---|
-| `voice_join` | 使用者加入語音頻道 | 加入的頻道 | `{ "guild_id": string }` |
-| `voice_leave` | 使用者離開語音頻道 | 離開的頻道 | `{ "guild_id": string, "approx"?: true }` |
+`payload` 一律含 `guild_id`，下表只列各事件額外的欄位。
 
-`approx: true` 只出現在 bot 重啟後才開始追蹤的 session 離開時，表示與這次離開相關的時長只是近似值（見 `voice-session.md`）。一般離開沒有這個欄位。
+| `event_type` | 觸發 | `channel_id` | `payload` 額外欄位 | 舊的 `action` |
+|---|---|---|---|---|
+| `voice_join` | 使用者加入語音頻道 | 加入的頻道 | 無 | `enter channel` |
+| `voice_leave` | 使用者離開語音頻道 | 離開的頻道 | `approx?: true` | `leave channel (Duration: …)` |
+| `msg_create` | 使用者發送訊息（機器人略過） | 訊息所在頻道 | `message_id` | `message` |
+| `reaction_add` | 使用者加上 reaction（機器人略過） | 訊息所在頻道 | `message_id`、`emoji`、`emoji_id?`（自訂表情才有） | 表情名稱 |
+| `msg_delete` | 訊息被刪除 | 訊息所在頻道 | `message_id`、`attachments: [{ url, content_type }]` | `Message deleted` |
+| `msg_delete_image` | 被刪除訊息中的每一張圖片 | 訊息所在頻道 | `message_id`、`url` | `deleted image: <url>` |
+| `nick_change` | 任何成員的伺服器暱稱改變 | 無（空白） | `old_nick?`、`new_nick` | `nickname change: <舊> -> <新>` |
 
-換頻道（`voice_move`）見 #17。
+說明：
+
+- `approx: true` 只出現在 bot 重啟後才開始追蹤的 session 離開時，表示相關時長只是近似值（見 `voice-session.md`）。一般離開沒有這個欄位。
+- 一則被刪除的訊息只會有**一列** `msg_delete`；每張圖片另外一列 `msg_delete_image`。統計「刪除幾則訊息」只數 `msg_delete`。
+- `nick_change` 是新增的記錄，沒有對應的舊格式事件，對所有成員都記錄，包含程式自己把暱稱改回去的那一次。`old_nick` 為 `null` 表示原本沒有暱稱，**欄位不存在表示變更前的狀態沒有被快取，舊值未知**。`new_nick` 為 `null` 表示暱稱被移除。
+- 換頻道（`voice_move`）見 #17。刪除未快取訊息的缺口見 #32。
+
+## 寫入失敗
+
+任何一列寫入 Sheet 失敗（配額、網路等）只會在 console 記錄錯誤，不會丟出例外，也不影響該事件 handler 的其他工作（例如改回暱稱、在頻道發出刪除通知）。未處理的例外會讓整個程序崩潰，連帶讓所有進行中的語音 session 消失。
 
 ## 隱私邊界
 

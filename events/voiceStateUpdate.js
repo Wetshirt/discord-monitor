@@ -1,4 +1,5 @@
-const { updateRow, createLoggingInfo } = require('../lib/google-sheet/googleSheet.js');
+const { updateRow } = require('../lib/google-sheet/googleSheet.js');
+const { logEvent } = require('../lib/event-log/logEvent.js');
 const { getCurrentTime } = require('../lib/common/date.js');
 const { buildStructuredFields } = require('../lib/event-log/structuredFields.js');
 
@@ -32,7 +33,7 @@ module.exports = async (oldState, newState) => {
     }
 
     await updateRow(member.id, name, now);
-    await createLoggingInfo(member.id, name, now, 'enter channel', buildStructuredFields({
+    await logEvent(member.id, name, now, 'enter channel', buildStructuredFields({
       eventType: 'voice_join',
       channelId: newState.channelId,
       guildId: newState.guild?.id,
@@ -63,7 +64,7 @@ module.exports = async (oldState, newState) => {
     const durationText = approx ? `${duration} (approx, bot restarted)` : duration;
 
     await updateRow(member.id, name, now);
-    await createLoggingInfo(member.id, name, now, `leave channel (Duration: ${durationText})`, buildStructuredFields({
+    await logEvent(member.id, name, now, `leave channel (Duration: ${durationText})`, buildStructuredFields({
       eventType: 'voice_leave',
       channelId: oldState.channelId,
       guildId: oldState.guild?.id,

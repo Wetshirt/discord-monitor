@@ -1,5 +1,6 @@
-const { createLoggingInfo } = require('../lib/google-sheet/googleSheet.js');
+const { logEvent } = require('../lib/event-log/logEvent.js');
 const { getCurrentTime } = require('../lib/common/date.js');
+const { buildStructuredFields } = require('../lib/event-log/structuredFields.js');
 
 module.exports = async (reaction, user) => {
   if (reaction.partial) {
@@ -17,5 +18,17 @@ module.exports = async (reaction, user) => {
   console.log(user.id);
   console.log(user.username);
 
-  createLoggingInfo(user.id, user.username, getCurrentTime(), reaction.emoji.name);
+  const occurredAt = new Date();
+  const { message, emoji } = reaction;
+  await logEvent(user.id, user.username, getCurrentTime(occurredAt), emoji.name, buildStructuredFields({
+    eventType: 'reaction_add',
+    channelId: message.channelId,
+    guildId: message.guild?.id,
+    occurredAt,
+    payload: {
+      message_id: message.id,
+      emoji: emoji.name,
+      ...(emoji.id ? { emoji_id: emoji.id } : {}),
+    },
+  }));
 };

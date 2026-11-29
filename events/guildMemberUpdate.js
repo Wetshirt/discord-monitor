@@ -1,8 +1,27 @@
 const changeNickName = require('../lib/user-name/nameMonitor');
+const { logEvent } = require('../lib/event-log/logEvent.js');
+const { getCurrentTime } = require('../lib/common/date.js');
+const { buildStructuredFields } = require('../lib/event-log/structuredFields.js');
 
 module.exports = async (oldMember, newMember) => {
   // We only care if the nickname changed
   if (oldMember.nickname === newMember.nickname) return;
+
+  // Record every nickname change, for every member (including changes we trigger ourselves).
+  // old_nick is omitted when the previous state was not cached, null when there was no nickname.
+  const occurredAt = new Date();
+  await logEvent(
+    newMember.id,
+    newMember.user?.username,
+    getCurrentTime(occurredAt),
+    `nickname change: ${oldMember.nickname ?? '(none)'} -> ${newMember.nickname ?? '(none)'}`,
+    buildStructuredFields({
+      eventType: 'nick_change',
+      guildId: newMember.guild?.id,
+      occurredAt,
+      payload: { old_nick: oldMember.nickname, new_nick: newMember.nickname ?? null },
+    })
+  );
 
   const nickName = newMember.client.config?.NICKNAME || process.env.NICKNAME;
 
