@@ -5,15 +5,10 @@ const { buildStructuredFields } = require('../lib/event-log/structuredFields.js'
 module.exports = async function messageDeleteHandler(message) {
   console.log('Message deleted:');
 
-  // If the message is partial (not fully cached), try to fetch full data
-  if (message.partial) {
-    try {
-      message = await message.fetch();
-    } catch (err) {
-      console.error('Failed to fetch partial message:', err);
-      return;
-    }
-  }
+  // A message that was not in the cache (for example sent before the bot restarted) arrives as a
+  // partial: only the ids are known. It cannot be fetched either, because it no longer exists.
+  // Record the deletion with what we do know instead of dropping it.
+  const isPartial = Boolean(message.partial);
 
   const userId = message.author?.id || 'Unknown';
   const username = message.author?.username || 'Unknown';
@@ -28,12 +23,13 @@ module.exports = async function messageDeleteHandler(message) {
     occurredAt,
     payload: {
       message_id: message.id,
-      attachments: [...message.attachments.values()].map((a) => ({ url: a.url, content_type: a.contentType })),
+      attachments: [...(message.attachments?.values() ?? [])].map((a) => ({ url: a.url, content_type: a.contentType })),
+      ...(isPartial ? { partial: true } : {}),
     },
   }));
 
-   // Loop through all attachments in the message
-  for (const attachment of message.attachments.values()) {
+  // Loop through all attachments in the message
+  for (const attachment of message.attachments?.values() ?? []) {
     if (attachment.contentType?.startsWith('image')) {
       await logEvent(userId, username, timestamp, `deleted image: ${attachment.url}`, buildStructuredFields({
         eventType: 'msg_delete_image',

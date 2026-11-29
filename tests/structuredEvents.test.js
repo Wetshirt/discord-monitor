@@ -247,6 +247,87 @@ describe('guildMemberUpdate nickname logging', () => {
   });
 });
 
+describe('messageDelete for a message the bot never had in its cache (partial)', () => {
+  // Discord only sends the ids for these: no author, no text, no attachments.
+  const makePartialDeletedMessage = () => ({
+    partial: true,
+    id: 'msg-9',
+    channelId: 'channel-A',
+    guild: { id: 'guild-1' },
+    author: null,
+    attachments: new Map(),
+    channel: { send: jest.fn() },
+    // a deleted message cannot be fetched any more
+    fetch: jest.fn().mockRejectedValue(new Error('Unknown Message')),
+  });
+
+  test('still writes one msg_delete row with what Discord does tell us, and does not try to fetch it', async () => {
+    const message = makePartialDeletedMessage();
+
+    await messageDelete(message);
+
+    expect(message.fetch).not.toHaveBeenCalled();
+    expect(createLoggingInfo).toHaveBeenCalledTimes(1);
+    expect(createLoggingInfo).toHaveBeenCalledWith(
+      'Unknown',
+      'Unknown',
+      expect.any(String),
+      'Message deleted',
+      {
+        event_type: 'msg_delete',
+        channel_id: 'channel-A',
+        ts_utc: '2026-05-09T08:00:00.000Z',
+        payload: JSON.stringify({
+          guild_id: 'guild-1',
+          message_id: 'msg-9',
+          attachments: [],
+          partial: true,
+        }),
+      }
+    );
+  });
+  test('copes with a partial that carries no attachments information at all', async () => {
+    const message = { partial: true, id: 'msg-9', channelId: 'channel-A', guild: { id: 'guild-1' } };
+
+    await expect(messageDelete(message)).resolves.toBeUndefined();
+
+    expect(createLoggingInfo).toHaveBeenCalledTimes(1);
+    expect(createLoggingInfo).toHaveBeenCalledWith(
+      'Unknown',
+      'Unknown',
+      expect.any(String),
+      'Message deleted',
+      expect.objectContaining({
+        payload: JSON.stringify({ guild_id: 'guild-1', message_id: 'msg-9', attachments: [], partial: true }),
+      })
+    );
+  });
+
+  test('a message that was cached keeps its exact old payload, with no partial flag', async () => {
+    const message = {
+      partial: false,
+      id: 'msg-1',
+      channelId: 'channel-A',
+      guild: { id: 'guild-1' },
+      author: { id: 'user1', username: 'name1' },
+      attachments: new Map(),
+      channel: { send: jest.fn() },
+    };
+
+    await messageDelete(message);
+
+    expect(createLoggingInfo).toHaveBeenCalledWith(
+      'user1',
+      'name1',
+      expect.any(String),
+      'Message deleted',
+      expect.objectContaining({
+        payload: JSON.stringify({ guild_id: 'guild-1', message_id: 'msg-1', attachments: [] }),
+      })
+    );
+  });
+});
+
 describe('a failing Sheets write is reported, not thrown', () => {
   let errorSpy;
 

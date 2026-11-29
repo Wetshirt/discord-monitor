@@ -66,4 +66,4 @@ Analysis stays in Google Sheets for now ([ADR 0003](docs/adr/0003-sheet-first-an
 | M5 Sheet dashboard and AI access | Dropdown controls, formulas, charts created through the Sheets API; a de-identified read-only tab for AI | Planned |
 | Deferred | Database, Grafana, storage abstraction (#22, #24, #25). Revisit when the triggers in ADR 0003 happen | Not planned |
 
-Open risks and known gaps: #32 (deletes of uncached messages are not logged), #34 (nickname changing uses a user-account token, which Discord's terms forbid).
+Open risks and known gaps: #32 (a delete of an uncached message is logged, but without author or attachments), #34 (nickname changing uses a user-account token, which Discord's terms forbid).
