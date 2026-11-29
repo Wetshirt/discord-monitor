@@ -74,6 +74,23 @@ module.exports = async (oldState, newState) => {
     return;
   }
 
-  // User switched channels or made another state change
+  // User moved from one voice channel to another. The session is keyed by user, so it keeps running.
+  if (oldState.channelId && newState.channelId && oldState.channelId !== newState.channelId) {
+    const member = newState.member;
+    const name = getDisplayName(member);
+
+    console.log(`[${now}] ↔️ Move: ${name}`);
+
+    await logEvent(member.id, name, now, 'move channel', buildStructuredFields({
+      eventType: 'voice_move',
+      channelId: newState.channelId,
+      guildId: newState.guild?.id,
+      occurredAt,
+      payload: { from_channel_id: oldState.channelId },
+    }));
+    return;
+  }
+
+  // Another state change inside the same channel (mute, deafen, stream, camera, ...)
   console.log(`[${now}] ⏩ Voice state changed, not join/leave.`);
 };

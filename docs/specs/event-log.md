@@ -33,6 +33,7 @@ log 分頁（Sheet 第二個分頁）每個事件一列。舊欄位保持不變�
 |---|---|---|---|---|
 | `voice_join` | 使用者加入語音頻道 | 加入的頻道 | 無 | `enter channel` |
 | `voice_leave` | 使用者離開語音頻道 | 離開的頻道 | `approx?: true` | `leave channel (Duration: …)` |
+| `voice_move` | 使用者從一個語音頻道換到另一個 | **換過去的目標頻道** | `from_channel_id`（來源頻道） | `move channel`（新增，沒有對應的舊格式） |
 | `session_interrupted` | bot 關閉（SIGTERM／SIGINT）時，每個仍在語音頻道且有 session 的人 | 他當下所在的頻道 | `reason: "bot_shutdown"`、`approx?: true` | `session interrupted: bot shutdown (Duration: …)` |
 | `msg_create` | 使用者發送訊息（機器人略過） | 訊息所在頻道 | `message_id` | `message` |
 | `reaction_add` | 使用者加上 reaction（機器人略過） | 訊息所在頻道 | `message_id`、`emoji`、`emoji_id?`（自訂表情才有） | 表情名稱 |
@@ -45,7 +46,9 @@ log 分頁（Sheet 第二個分頁）每個事件一列。舊欄位保持不變�
 - `approx: true` 只出現在 bot 重啟後才開始追蹤的 session 離開時，表示相關時長只是近似值（見 `voice-session.md`）。一般離開沒有這個欄位。
 - 一則被刪除的訊息只會有**一列** `msg_delete`；每張圖片另外一列 `msg_delete_image`。統計「刪除幾則訊息」只數 `msg_delete`。
 - `nick_change` 是新增的記錄，沒有對應的舊格式事件，對所有成員都記錄，包含程式自己把暱稱改回去的那一次。`old_nick` 為 `null` 表示原本沒有暱稱，**欄位不存在表示變更前的狀態沒有被快取，舊值未知**。`new_nick` 為 `null` 表示暱稱被移除。
-- 換頻道（`voice_move`）見 #17。刪除未快取訊息的缺口見 #32。
+- `voice_move` 的 `channel_id` 放**目標頻道**，來源放 `payload.from_channel_id`。這樣取每個人**最新一筆語音事件**的 `channel_id`，就能知道他現在在哪個頻道（加入是進入的頻道、換頻道是目標頻道、離開則表示已不在任何頻道）。
+- 同一個頻道內的狀態變化（靜音、關麥克風、開直播、開鏡頭）不會產生事件。
+- 刪除未快取訊息的缺口見 #32。
 
 ## 寫入失敗
 
