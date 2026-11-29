@@ -48,7 +48,7 @@ bot 把 Discord 上發生的事記錄到 Google Sheet。這份文件是**資料�
 | `session_interrupted` | bot 關閉（SIGTERM／SIGINT）時，每個仍在語音頻道且有 session 的人 | 他當下所在的頻道 | `reason: "bot_shutdown"`、`approx?: true` | `session interrupted: bot shutdown (Duration: …)` |
 | `msg_create` | 使用者發送訊息（機器人略過） | 訊息所在頻道 | `message_id` | `message` |
 | `reaction_add` | 使用者加上 reaction（機器人略過） | 訊息所在頻道 | `message_id`、`emoji`、`emoji_id?`（自訂表情才有） | 表情名稱 |
-| `msg_delete` | 訊息被刪除 | 訊息所在頻道 | `message_id`、`attachments: [{ url, content_type }]` | `Message deleted` |
+| `msg_delete` | 訊息被刪除 | 訊息所在頻道 | `message_id`、`attachments: [{ url, content_type }]`、`partial?: true` | `Message deleted` |
 | `msg_delete_image` | 被刪除訊息中的每一張圖片 | 訊息所在頻道 | `message_id`、`url` | `deleted image: <url>` |
 | `nick_change` | 任何成員的伺服器暱稱改變 | 無（空白） | `old_nick?`、`new_nick` | `nickname change: <舊> -> <新>` |
 
@@ -57,6 +57,7 @@ bot 把 Discord 上發生的事記錄到 Google Sheet。這份文件是**資料�
 - **`voice_move` 的 `channel_id` 放目標頻道**，來源放 `payload.from_channel_id`。這樣取每個人**最新一筆語音事件**的 `channel_id`，就能知道他現在在哪個頻道：加入是進入的頻道、換頻道是目標頻道、`voice_leave` 或 `session_interrupted` 則表示已不在（或不再被追蹤）。
 - 同一個頻道內的狀態變化（靜音、關麥克風、開直播、開鏡頭）**不會產生事件**。
 - 一則被刪除的訊息只會有**一列** `msg_delete`；每張圖片另外一列 `msg_delete_image`。統計「刪除幾則訊息」只數 `msg_delete`。
+- **`partial: true` 表示這是資訊不全的刪除紀錄**：被刪的訊息不在 bot 的快取裡（例如 bot 重啟前發出的），Discord 只告知訊息、頻道、伺服器的 ID，所以 `id` 與 `username` 欄是 `Unknown`、`attachments` 是空的。這不代表那則訊息沒有附件，只是**不知道**。這種紀錄適合統計「某個頻道、某段時間刪了幾則」，不能回答「誰的訊息被刪」。誰執行了刪除，兩種情況都不會記錄。
 - `nick_change` 是**新增的記錄**，沒有對應的舊格式事件。它對所有成員都記錄，包含程式自己把暱稱改回去的那一次。`old_nick` 為 `null` 表示原本沒有暱稱，**欄位不存在表示變更前的狀態沒有被快取，舊值未知**。`new_nick` 為 `null` 表示暱稱被移除。
 - `session_interrupted` 表示「這個 session 因為 bot 停止而被截斷」，不是使用者離開。一段完整的停留可能是 `voice_join` → `session_interrupted`，bot 重啟後再接上一個近似 session（見 [voice-session.md](voice-session.md)）。
 
@@ -72,7 +73,7 @@ bot 把 Discord 上發生的事記錄到 Google Sheet。這份文件是**資料�
 
 - **歷史資料沒有結構化欄位，補不回來。** 約 1 萬筆在結構化欄位上線之前寫入的紀錄，只有舊的四個欄位，也沒有記錄頻道。要分析請以第一筆 `event_type` 非空的列為界。
 - **在 Google Sheet 上看到的 `online` 不是 bot 寫入的原始字串。** Sheets 會把看起來像日期的字串自動重新格式化（例如補空格）。要看原始值，看 bot 的 console log；分析一律用 `ts_utc`。
-- **刪除未快取（partial）訊息的整筆刪除不會被記錄**：bot 重啟後快取是空的，重啟前發出的訊息被刪除時，`fetch()` 會失敗而被略過。追蹤於 #32。
+- **刪除未快取訊息的紀錄資訊不全**：作者與附件不明，見第 3 節的 `partial: true`（#32）。bot 一重啟快取就清空，所以重啟前發出的訊息被刪除時都是這種紀錄。
 - **bot 離線期間發生的事不會被記錄**，也無法補記（見 [voice-session.md](voice-session.md) 的離線情境）。
 - 語音事件只記錄**狀態改變**，不記錄靜音、開直播等。
 

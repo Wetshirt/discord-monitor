@@ -152,7 +152,7 @@ sequenceDiagram
 |---|---|
 | 發訊息 | `msg_create`（不記錄內容） |
 | 加 reaction | `reaction_add` |
-| 刪訊息 | `msg_delete`，每張被刪的圖片另有 `msg_delete_image`，並在原頻道貼出提醒 |
+| 刪訊息 | `msg_delete`，每張被刪的圖片另有 `msg_delete_image`，並在原頻道貼出提醒。不在快取的訊息（例如 bot 重啟前發的）仍會記錄，但作者與附件不明 |
 | 換語音頻道 | `voice_move`，session 繼續累計 |
 | 改暱稱 | `nick_change`（見第 7 節） |
 | 靜音、開直播等 | 不記錄 |
@@ -295,7 +295,7 @@ flowchart TB
 | 項目 | 說明 | 追蹤 |
 |---|---|---|
 | 使用者 token 改暱稱 | 違反 Discord 服務條款，帳號有被停權風險 | #34 |
-| 刪除未快取訊息沒被記錄 | bot 重啟前發出的訊息被刪除時，整筆刪除會被略過 | #32 |
+| 刪除未快取訊息資訊不全 | bot 重啟前發出的訊息被刪除時，只知道頻道與訊息 ID，作者與附件不明（Discord 不提供）；誰執行了刪除也不會記錄 | #32 |
 | bot 離線期間的事 | 完全不會被記錄，也無法補記 | [voice-session.md](specs/voice-session.md) |
 | 換頻道只有單元測試 | 伺服器只有一個語音頻道，無法實測 | #17 |
 | 歷史資料沒有頻道 | 約 1 萬筆舊紀錄補不回來 | [event-log.md](specs/event-log.md) |

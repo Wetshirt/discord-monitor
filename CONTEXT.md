@@ -63,4 +63,4 @@ Tracked as GitHub milestones. Done: slash commands, nickname monitoring, dynamic
 | M4 Storage abstraction | Handlers stop depending on `googleSheet.js` (#22) | Next |
 | M5 Database and analysis | SQLite/Postgres, Metabase/Grafana, read-only views for AI (#23–#28) | Planned |
 
-Open risks and known gaps: #32 (deletes of uncached messages are not logged), #34 (nickname changing uses a user-account token, which Discord's terms forbid).
+Open risks and known gaps: #32 (a delete of an uncached message is logged, but without author or attachments), #34 (nickname changing uses a user-account token, which Discord's terms forbid).
