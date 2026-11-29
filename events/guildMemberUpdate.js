@@ -1,5 +1,6 @@
 const changeNickName = require('../lib/user-name/nameMonitor');
 const { logEvent } = require('../lib/event-log/logEvent.js');
+const { trackMember } = require('../lib/event-log/members.js');
 const { getCurrentTime } = require('../lib/common/date.js');
 const { buildStructuredFields } = require('../lib/event-log/structuredFields.js');
 
@@ -22,6 +23,7 @@ module.exports = async (oldMember, newMember) => {
       payload: { old_nick: oldMember.nickname, new_nick: newMember.nickname ?? null },
     })
   );
+  await trackMember(newMember.id, newMember.nickname || newMember.user?.username);
 
   const nickName = newMember.client.config?.NICKNAME || process.env.NICKNAME;
 

@@ -23,12 +23,14 @@ npm start         # 本機執行（需要 .env）
 ## 程式規則與陷阱
 
 - **寫 log 一律用 `logEvent`**（`lib/event-log/logEvent.js`），不要直接呼叫 `createLoggingInfo`。`logEvent` 失敗只記錄錯誤、不丟例外。沒有被處理的 rejection 會讓整個程序崩潰，記憶體中所有語音 session 一起消失。
+- **衍生分頁（`sessions`、`members`）一律透過 `logSession`、`trackMember` 寫**，它們和 `logEvent` 一樣絕不丟例外。這兩張是衍生資料，**可以隨時從原始事件重算**，不要把它們當成真相，也不要在別處依賴它們的順序。
 - **結構化欄位用 `buildStructuredFields`**，`online` 與 `ts_utc` 必須由**同一個 `Date`** 產生。
 - **識別一律用 ID，時間一律用 `ts_utc`（UTC ISO 8601）。** 名稱與 `online` 只給人看。
 - **不記錄訊息文字內容**，測試也要斷言這一點。
 - **時長是衍生資料**，不放進 `payload`。近似值用 `payload.approx` 判斷，不要解析 `action` 文字。
 - `toLocaleString('zh-TW')` 的輸出是 `2026/11/29 下午6:36:11`，**「下午」後面沒有空格**。`parseDateTime` 兩種都要接受。測試資料請用真實格式。
 - **環境變數與 secret 使用前要 `.trim()`**。貼進 GitHub Secrets 常會多一個換行，axios 會因此拒絕送出請求（`Invalid character in header content`）。
+- **寫入 Sheet 一律用「插入」**（`addRows(rows, { insert: true })`，程式裡是 `INSERT_ROWS`），不要用預設。預設寫在「下一個空列」，同時發生的兩個寫入會互相覆蓋、**靜默地少一列**（實測同時寫 6 列只留下 2 到 3 列）。bot 重啟、停止時本來就會並行寫入。也因此列的順序不等於時間順序，排序用 `ts_utc`。
 - Google Sheets 在這台伺服器上每個請求都要花時間：`loadInfo` 與表頭檢查已快取，不要在迴圈或每個事件裡重複載入。
 - 在 Sheet 上看到的時間字串會被 Google Sheets 自動重新格式化，**不是 bot 寫入的原始值**。要看原始值看 bot 的 console log。
 - 測試 Google 這一層時，只模擬 `google-spreadsheet` 這個外部邊界；handler 的測試模擬 `googleSheet.js`。用 `mockReset()` 而不是只靠 `clearAllMocks()`，後者不會清掉 `mockReturnValue`。

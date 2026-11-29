@@ -25,14 +25,15 @@ function setup(initialHeaders) {
     addRows: jest.fn(async () => {}),
   };
   const { GoogleSpreadsheet } = require('google-spreadsheet');
+  const firstSheet = { addRows: jest.fn(async () => {}) };
   const doc = {
     loadInfo: jest.fn(async () => {}),
-    sheetsByIndex: [{}, logSheet],
+    sheetsByIndex: [firstSheet, logSheet],
     sheetsByTitle: {},
   };
   GoogleSpreadsheet.mockImplementation(() => doc);
-  const { createLoggingInfo, getConfig } = require('../lib/google-sheet/googleSheet.js');
-  return { createLoggingInfo, getConfig, logSheet, doc };
+  const { createLoggingInfo, updateRow, getConfig } = require('../lib/google-sheet/googleSheet.js');
+  return { createLoggingInfo, updateRow, getConfig, logSheet, firstSheet, doc };
 }
 
 describe('createLoggingInfo with structured fields', () => {
@@ -50,7 +51,7 @@ describe('createLoggingInfo with structured fields', () => {
         action: 'enter channel',
         ...structured,
       },
-    ]);
+    ], { insert: true });
   });
 
   test('does not touch the header row when the structured columns already exist', async () => {
@@ -86,7 +87,7 @@ describe('createLoggingInfo with structured fields', () => {
     expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('permission denied'));
     expect(logSheet.addRows).toHaveBeenCalledWith([
       { id: 'user1', username: 'Nick', online: '2026/5/9 下午4:00:00', action: 'enter channel' },
-    ]);
+    ], { insert: true });
     errorSpy.mockRestore();
   });
 
@@ -98,7 +99,7 @@ describe('createLoggingInfo with structured fields', () => {
     expect(logSheet.setHeaderRow).not.toHaveBeenCalled();
     expect(logSheet.addRows).toHaveBeenCalledWith([
       { id: 'user1', username: 'Nick', online: '2026/5/9 下午4:00:00', action: 'message' },
-    ]);
+    ], { insert: true });
   });
 });
 
@@ -140,7 +141,7 @@ describe('Sheets requests are not repeated for every row', () => {
     await write(createLoggingInfo, 2); // outage is over
 
     expect(logSheet.setHeaderRow).toHaveBeenCalledTimes(2);
-    expect(logSheet.addRows).toHaveBeenLastCalledWith([expect.objectContaining({ id: 'user2', ...structured })]);
+    expect(logSheet.addRows).toHaveBeenLastCalledWith([expect.objectContaining({ id: 'user2', ...structured })], { insert: true });
     jest.restoreAllMocks();
   });
 
@@ -173,5 +174,18 @@ describe('Sheets requests are not repeated for every row', () => {
 
     expect(doc.loadInfo).toHaveBeenCalledTimes(3);
     jest.restoreAllMocks();
+  });
+
+  test('rows are inserted, never written over the next free row, so rows written at the same moment all survive', async () => {
+    const { createLoggingInfo, updateRow, logSheet, firstSheet } = setup(LEGACY_HEADERS);
+
+    await createLoggingInfo('user1', 'Nick', '2026/5/9 下午4:00:00', 'enter channel', structured);
+    await createLoggingInfo('user2', 'Nick', '2026/5/9 下午4:00:00', 'message');
+    await updateRow('user1', 'Nick', '2026/5/9 下午4:00:00');
+
+    // Two requests that ask for "the next free row" at once get the same row and overwrite each other
+    expect(logSheet.addRows).toHaveBeenCalledTimes(2);
+    logSheet.addRows.mock.calls.forEach((call) => expect(call[1]).toEqual({ insert: true }));
+    expect(firstSheet.addRows.mock.calls[0][1]).toEqual({ insert: true });
   });
 });

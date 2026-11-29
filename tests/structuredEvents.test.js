@@ -3,10 +3,12 @@ const messageReactionAdd = require('../events/messageReactionAdd');
 const messageDelete = require('../events/messageDelete');
 const guildMemberUpdate = require('../events/guildMemberUpdate');
 const changeNickName = require('../lib/user-name/nameMonitor');
+const { trackMember } = require('../lib/event-log/members.js');
 const { createLoggingInfo } = require('../lib/google-sheet/googleSheet.js');
 
 jest.mock('../lib/google-sheet/googleSheet.js');
 jest.mock('../lib/user-name/nameMonitor');
+jest.mock('../lib/event-log/members.js');
 
 const NOW = new Date('2026-05-09T08:00:00.000Z');
 
@@ -192,6 +194,16 @@ describe('guildMemberUpdate nickname logging', () => {
         payload: JSON.stringify({ guild_id: 'guild-1', old_nick: 'Old', new_nick: 'New' }),
       })
     );
+  });
+
+  test('the members tab gets the new nickname, or the account name when the nickname was removed', async () => {
+    const renamed = makeMembers('Old', 'New');
+    await guildMemberUpdate(renamed.oldMember, renamed.newMember);
+    expect(trackMember).toHaveBeenLastCalledWith('user1', 'New');
+
+    const removed = makeMembers('Old', null);
+    await guildMemberUpdate(removed.oldMember, removed.newMember);
+    expect(trackMember).toHaveBeenLastCalledWith('user1', 'name1');
   });
 
   test('logs nothing when the nickname did not change', async () => {

@@ -1,9 +1,11 @@
 const restoreVoiceSessions = require('../lib/utils/restoreVoiceSessions');
 const voiceStateUpdate = require('../events/voiceStateUpdate');
 const VoiceSessionManager = require('../lib/utils/VoiceSessionManager');
-const { createLoggingInfo } = require('../lib/google-sheet/googleSheet.js');
+const { createLoggingInfo, appendToTab } = require('../lib/google-sheet/googleSheet.js');
+const { trackMember } = require('../lib/event-log/members.js');
 
 jest.mock('../lib/google-sheet/googleSheet.js');
+jest.mock('../lib/event-log/members.js');
 
 // 2026-11-29 18:00:00 in Asia/Taipei
 const BOT_START = new Date('2026-11-29T10:00:00.000Z');
@@ -231,5 +233,32 @@ describe('restoreVoiceSessions', () => {
     expect(console.error).toHaveBeenCalledWith(expect.stringContaining('quota exceeded'));
     createLoggingInfo.mockReset();
     jest.restoreAllMocks();
+  });
+
+  test('a stay that started with the restart gets a row that starts at the restart and is flagged approximate', async () => {
+    const client = makeClient({ 'guild-1': [{ id: 'user1', channelId: 'channel-A' }] });
+    await restoreVoiceSessions(client, BOT_START);
+
+    jest.setSystemTime(new Date('2026-11-29T10:12:00.000Z'));
+    await userLeaves(client, 'user1', 'channel-A');
+
+    expect(appendToTab).toHaveBeenCalledWith('sessions', expect.any(Array), expect.objectContaining({
+      user_id: 'user1',
+      start_utc: '2026-11-29T10:00:00.000Z',
+      end_utc: '2026-11-29T10:12:00.000Z',
+      start_channel_id: 'channel-A',
+      approx: true,
+      hours: 0.2,
+    }));
+  });
+
+  test('tells the members tab who it started tracking, with the name when it is known', async () => {
+    const client = makeClient({
+      'guild-1': [{ id: 'user1', channelId: 'channel-A', member: { id: 'user1', nickname: 'Nick-user1', user: { username: 'user1' } } }],
+    });
+
+    await restoreVoiceSessions(client, BOT_START);
+
+    expect(trackMember).toHaveBeenCalledWith('user1', 'Nick-user1');
   });
 });
