@@ -12,7 +12,7 @@ describe('slash commands', () => {
   const definitions = toApiDefinitions(commands);
 
   test('every command file is picked up and can be run', () => {
-    expect(commands.map((c) => c.name).sort()).toEqual(['mnick', 'ping', 'who-is-online']);
+    expect(commands.map((c) => c.name).sort()).toEqual(['mnick', 'ping', 'voice-hours', 'who-is-online']);
     commands.forEach((c) => expect(typeof c.execute).toBe('function'));
   });
 
@@ -33,6 +33,14 @@ describe('slash commands', () => {
         expect(o.description.length).toBeGreaterThanOrEqual(1);
         expect(o.description.length).toBeLessThanOrEqual(100);
         expect(typeof o.type).toBe('number');
+        // a bad choice would make Discord refuse every command at once
+        const choices = o.choices || [];
+        expect(choices.length).toBeLessThanOrEqual(25);
+        choices.forEach((choice) => {
+          expect(choice.name.length).toBeGreaterThanOrEqual(1);
+          expect(choice.name.length).toBeLessThanOrEqual(100);
+          expect(String(choice.value).length).toBeLessThanOrEqual(100);
+        });
       });
     }
   );
@@ -59,5 +67,27 @@ describe('slash commands', () => {
     const relative = path.relative(process.cwd(), COMMANDS_DIR);
 
     expect(loadCommands(relative).map((c) => c.name).sort()).toEqual(commands.map((c) => c.name).sort());
+  });
+});
+
+describe('/voice-hours as Discord will see it', () => {
+  const definition = toApiDefinitions(loadCommands(COMMANDS_DIR)).find((d) => d.name === 'voice-hours');
+
+  test('offers the four periods in Chinese, with plain English values the code understands', () => {
+    const period = definition.options.find((o) => o.name === 'period');
+
+    expect(period.choices).toEqual([
+      { name: '本週', value: 'this_week' },
+      { name: '上週', value: 'last_week' },
+      { name: '近 30 天', value: 'last_30_days' },
+      { name: '全部', value: 'all' },
+    ]);
+    expect(period.required).toBe(false);
+  });
+
+  test('lets a member be picked from the server, and does not insist on it', () => {
+    const member = definition.options.find((o) => o.name === 'member');
+
+    expect(member).toMatchObject({ type: 6, required: false });
   });
 });
