@@ -13,5 +13,8 @@ RUN npm install
 # Copy project files to the working directory
 COPY . .
 
-# Start the application
-CMD ["npm", "run", "start:prod"]
+# Start the application.
+# `exec` makes node the main process of the container, so it receives SIGTERM from `docker stop`
+# directly. Going through `npm run` would leave npm and sh in between, and they do not pass the
+# signal on, which would kill the bot without giving it a chance to close its voice sessions.
+CMD ["sh", "-c", "node scripts/deploy-commands.js && exec node index.js"]

@@ -14,6 +14,7 @@ const path = require('path');
 const { Collection } = require('discord.js');
 const VoiceSessionManager = require('./lib/utils/VoiceSessionManager');
 const restoreVoiceSessions = require('./lib/utils/restoreVoiceSessions');
+const createShutdownHandler = require('./lib/common/shutdown');
 const { getCurrentTime } = require('./lib/common/date.js');
 const { runHealthCheck } = require('./lib/common/healthCheck');
 
@@ -100,5 +101,10 @@ client.on('interactionCreate', (interaction) => {
 
 // Triggered whenever a guild member is updated (nickname changes, role changes, etc.)
 client.on('guildMemberUpdate', guildMemberUpdateHandler);
+
+// `docker stop` sends SIGTERM: leave a trace of the running voice sessions before the process ends
+const shutdown = createShutdownHandler({ client });
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
 
 client.login(TOKEN);
