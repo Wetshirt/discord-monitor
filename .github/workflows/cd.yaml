@@ -65,7 +65,8 @@ jobs:
               docker stop monitor-service
               docker rm monitor-service
             fi
-            docker run --name monitor-service -d --restart=always \
+            docker run --name monitor-service -d --restart=always --stop-timeout 30 \
+              --dns 8.8.8.8 --dns 1.1.1.1 \
               -e DISCORD_TOKEN="${{ secrets.DISCORD_TOKEN }}" \
               -e CLIENT_ID="${{ secrets.CLIENT_ID }}" \
               -e GOOGLE_SERVICE_ACCOUNT_EMAIL="${{ secrets.GOOGLE_SERVICE_ACCOUNT_EMAIL }}" \
