@@ -46,6 +46,7 @@ bot 把 Discord 上發生的事記錄到 Google Sheet。這份文件是**資料�
 | `voice_leave` | 使用者離開語音頻道 | 離開的頻道 | `approx?: true` | `leave channel (Duration: …)` |
 | `voice_move` | 使用者從一個語音頻道換到另一個 | **換過去的目標頻道** | `from_channel_id`（來源頻道） | `move channel`（新增，沒有對應的舊格式） |
 | `session_interrupted` | bot 關閉（SIGTERM／SIGINT）時，每個仍在語音頻道且有 session 的人 | 他當下所在的頻道 | `reason: "bot_shutdown"`、`approx?: true` | `session interrupted: bot shutdown (Duration: …)` |
+| `session_restored` | bot 啟動時，每個**新補建 session** 的人（還在語音頻道裡） | 他當下所在的頻道 | 無 | `session restored: bot restarted` |
 | `msg_create` | 使用者發送訊息（機器人略過） | 訊息所在頻道 | `message_id` | `message` |
 | `reaction_add` | 使用者加上 reaction（機器人略過） | 訊息所在頻道 | `message_id`、`emoji`、`emoji_id?`（自訂表情才有） | 表情名稱 |
 | `msg_delete` | 訊息被刪除 | 訊息所在頻道 | `message_id`、`attachments: [{ url, content_type }]`、`partial?: true` | `Message deleted` |
@@ -54,6 +55,17 @@ bot 把 Discord 上發生的事記錄到 Google Sheet。這份文件是**資料�
 
 說明：
 
+- **「現在誰在哪個頻道」的推算規則：取每個人最新的一筆語音事件**，看它的 `event_type`：
+
+  | 最新的語音事件 | 意思 |
+  |---|---|
+  | `voice_join`、`voice_move`、`session_restored` | **在線**，在該事件的 `channel_id` |
+  | `voice_leave`、`session_interrupted` | **不在**（`session_interrupted` 是 bot 停止，之後若還在語音裡，bot 重啟會寫 `session_restored`） |
+
+  這也是為什麼要有 `session_restored`：沒有它，bot 重啟後仍留在語音裡的人，最新的事件會停在重啟前的 `session_interrupted`，被誤判為不在線。
+  這裡的「語音事件」指 `voice_join`、`voice_leave`、`voice_move`、`session_interrupted`、`session_restored` 這五種，不含訊息等其他事件。
+
+  **限制**：bot 被強制終止（沒有收尾）、或離線期間有人離開時，最新事件會過時，要等 bot 重啟並補上 `session_restored`、或該成員之後有新的語音事件，才會修正。
 - **`voice_move` 的 `channel_id` 放目標頻道**，來源放 `payload.from_channel_id`。這樣取每個人**最新一筆語音事件**的 `channel_id`，就能知道他現在在哪個頻道：加入是進入的頻道、換頻道是目標頻道、`voice_leave` 或 `session_interrupted` 則表示已不在（或不再被追蹤）。
 - 同一個頻道內的狀態變化（靜音、關麥克風、開直播、開鏡頭）**不會產生事件**。
 - 一則被刪除的訊息只會有**一列** `msg_delete`；每張圖片另外一列 `msg_delete_image`。統計「刪除幾則訊息」只數 `msg_delete`。

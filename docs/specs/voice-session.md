@@ -44,11 +44,12 @@ bot 剛啟動時記憶體是空的，但可能已經有人在語音頻道裡。
 
 | 情境 | 結果 |
 |---|---|
-| `ready` 時，使用者已在語音頻道 | 以 **bot 啟動時間**為起點建立 session，標記為**近似** |
+| `ready` 時，使用者已在語音頻道 | 以 **bot 啟動時間**為起點建立 session，標記為**近似**，並寫入一列 `session_restored`（含當下頻道），讓「現在誰在哪」在重啟後仍能從事件推算 |
 | 近似 session 離開 | `Duration: 0 小時 12 分鐘 0 秒 (approx, bot restarted)`，`payload` 含 `approx: true` |
 | 近似 session 換頻道後離開 | 仍然是近似 |
 | 近似 session 結束後，同一個人再加入並離開 | 精確時長，**不帶**近似標記。近似只作用於那一次 session |
-| 掃描時使用者已有 session（防禦性設計） | 不覆蓋，保留真實的開始時間 |
+| 掃描時使用者已有 session（防禦性設計） | 不覆蓋，保留真實的開始時間，也**不寫** `session_restored` |
+| 寫入 `session_restored` 失敗或很慢 | 只記錄錯誤。session 在寫入之前就已登記，不受影響 |
 
 ### 近似值的語意
 
