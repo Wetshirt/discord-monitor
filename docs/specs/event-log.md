@@ -30,7 +30,9 @@ log 分頁（Sheet 第二個分頁）每個事件一列。舊欄位保持不變�
 | `event_type` | 觸發 | `channel_id` | `payload` |
 |---|---|---|---|
 | `voice_join` | 使用者加入語音頻道 | 加入的頻道 | `{ "guild_id": string }` |
-| `voice_leave` | 使用者離開語音頻道 | 離開的頻道 | `{ "guild_id": string }` |
+| `voice_leave` | 使用者離開語音頻道 | 離開的頻道 | `{ "guild_id": string, "approx"?: true }` |
+
+`approx: true` 只出現在 bot 重啟後才開始追蹤的 session 離開時，表示與這次離開相關的時長只是近似值（見 `voice-session.md`）。一般離開沒有這個欄位。
 
 換頻道（`voice_move`）見 #17。
 

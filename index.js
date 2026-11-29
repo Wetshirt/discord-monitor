@@ -13,6 +13,8 @@ const fs = require('fs');
 const path = require('path');
 const { Collection } = require('discord.js');
 const VoiceSessionManager = require('./lib/utils/VoiceSessionManager');
+const restoreVoiceSessions = require('./lib/utils/restoreVoiceSessions');
+const { getCurrentTime } = require('./lib/common/date.js');
 const { runHealthCheck } = require('./lib/common/healthCheck');
 
 // Run startup health checks
@@ -60,7 +62,10 @@ for (const file of commandFiles) {
 
 client.on('ready', async () => {
   console.log(`Logged in as ${client.user.tag}!`);
-  
+
+  // People already in voice have no session after a restart; start theirs now (approximate)
+  restoreVoiceSessions(client, getCurrentTime());
+
   // Load initial config from Google Sheets
   try {
     const config = await getConfig();

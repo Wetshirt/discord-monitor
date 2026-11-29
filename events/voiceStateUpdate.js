@@ -50,17 +50,25 @@ module.exports = async (oldState, newState) => {
 
     // Calculate duration
     let duration = 'N/A';
+    let approx = false;
     if (voiceManager) {
-      duration = voiceManager.onLeave(member.id, now) || 'N/A';
-      console.log(`[${now}] 🕒 Duration for ${name}: ${duration}`);
+      const session = voiceManager.onLeave(member.id, now);
+      if (session) {
+        duration = session.duration;
+        approx = session.approx;
+      }
+      console.log(`[${now}] 🕒 Duration for ${name}: ${duration}${approx ? ' (approx)' : ''}`);
     }
+    // The session started at a bot restart, not at the real join time
+    const durationText = approx ? `${duration} (approx, bot restarted)` : duration;
 
     await updateRow(member.id, name, now);
-    await createLoggingInfo(member.id, name, now, `leave channel (Duration: ${duration})`, buildStructuredFields({
+    await createLoggingInfo(member.id, name, now, `leave channel (Duration: ${durationText})`, buildStructuredFields({
       eventType: 'voice_leave',
       channelId: oldState.channelId,
       guildId: oldState.guild?.id,
       occurredAt,
+      approx,
     }));
     return;
   }
