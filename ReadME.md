@@ -23,6 +23,8 @@
 | `/ping` | 確認 bot 還活著 |
 | `/who-is-online` | 查看現在誰在語音頻道、在哪個頻道、已停留多久 |
 | `/voice-hours` | 語音時數排行。可選期間（本週、上週、近 30 天、全部，一週從週一算起、台灣時間）與某一位成員 |
+
+另外，Google Sheet 裡有一個 **`儀表板`** 分頁：**出席月曆**（哪些人在哪幾天進過語音頻道，依出席天數排序，連從沒來過的人也列出）加上語音時數排行，用下拉選單換條件。怎麼建立見 [docs/dashboard.md](docs/dashboard.md)。
 | `/mnick` | 設定想要的暱稱，被改掉時自動改回來 |
 
 ## 文件導覽
@@ -30,6 +32,7 @@
 | 想知道 | 看這裡 |
 |---|---|
 | 系統怎麼運作（附圖：架構、事件流程、啟動、停止、部署） | [docs/Architecture.md](docs/Architecture.md) |
+| 儀表板怎麼看、怎麼建立 | [docs/dashboard.md](docs/dashboard.md) |
 | 資料的確切格式、每種事件的欄位 | [docs/specs/event-log.md](docs/specs/event-log.md) |
 | 語音停留如何計算、重啟與停止時會發生什麼 | [docs/specs/voice-session.md](docs/specs/voice-session.md) |
 | 為什麼這樣設計 | [docs/adr/](docs/adr/) |
