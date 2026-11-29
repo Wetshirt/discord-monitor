@@ -49,4 +49,20 @@ describe('VoiceSessionManager', () => {
       approx: false,
     });
   });
+
+  test('peek shows how long a session has lasted without ending it', () => {
+    manager.onJoin('user123', '2024/5/9 下午 1:00:00');
+
+    expect(manager.peek('user123', '2024/5/9 下午 1:20:00')).toEqual({ duration: '0 小時 20 分鐘 0 秒', approx: false });
+    expect(manager.peek('user123', '2024/5/9 下午 1:30:00').duration).toBe('0 小時 30 分鐘 0 秒');
+    // the session is still running, so leaving later still counts the whole stay
+    expect(manager.onLeave('user123', '2024/5/9 下午 2:00:00')).toEqual({ duration: '1 小時 0 分鐘 0 秒', approx: false });
+  });
+
+  test('peek returns null when there is no session, and flags a restored one as approximate', () => {
+    expect(manager.peek('unknown', '2024/5/9 下午 1:00:00')).toBeNull();
+
+    manager.restore('user123', '2024/5/9 下午 1:00:00');
+    expect(manager.peek('user123', '2024/5/9 下午 1:10:00').approx).toBe(true);
+  });
 });
