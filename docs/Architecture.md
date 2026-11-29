@@ -73,7 +73,7 @@ flowchart TB
 
     subgraph handlers["入口：對 Discord 的反應"]
         EV["events/<br/>voiceStateUpdate、messageCreate、messageDelete、<br/>messageReactionAdd、guildMemberUpdate、interactionCreate"]
-        CMD["commands/<br/>ping、mnick"]
+        CMD["commands/<br/>ping、mnick、who-is-online"]
     end
 
     subgraph logic["邏輯"]

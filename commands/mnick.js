@@ -3,7 +3,15 @@ const changeNickName = require('../lib/user-name/nameMonitor');
 
 module.exports = {
   name: 'mnick',
-  description: 'Set your persistent nickname (Monitor Bot)',
+  description: '設定你想要的暱稱，被改掉時會自動改回來（只有維護者能用）',
+  options: [
+    {
+      name: 'name',
+      description: '新的暱稱',
+      type: 3, // STRING
+      required: true,
+    },
+  ],
   async execute(interaction) {
     const newName = interaction.options.getString('name');
     const userId = interaction.user.id;

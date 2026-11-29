@@ -1,5 +1,7 @@
 require('dotenv').config({ path: process.env.NODE_ENV === 'test' ? '.env.test' : '.env' });
+const path = require('path');
 const { REST, Routes } = require('discord.js');
+const { loadCommands, toApiDefinitions } = require('../lib/common/commands');
 
 const TOKEN = process.env.DISCORD_TOKEN;
 const CLIENT_ID = process.env.CLIENT_ID;
@@ -10,22 +12,8 @@ if (!TOKEN || !CLIENT_ID) {
 }
 
 (async () => {
-  // Minimal command list for verification
-  const commands = [
-    { name: 'ping', description: 'Check if the bot is alive' },
-    { 
-      name: 'mnick', 
-      description: 'Set your persistent nickname (Monitor Bot)',
-      options: [
-        {
-          name: 'name',
-          description: 'The new nickname',
-          type: 3, // STRING
-          required: true,
-        },
-      ],
-    },
-  ];
+  // Generated from the command files themselves, so what is registered is what actually runs
+  const commands = toApiDefinitions(loadCommands(path.join(__dirname, '..', 'commands')));
 
   const rest = new REST({ version: '10' }).setToken(TOKEN);
   const GUILD_ID = process.env.GUILD_ID;

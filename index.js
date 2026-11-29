@@ -9,12 +9,12 @@ const messageDeleteHandler = require('./events/messageDelete');
 const interactionCreateHandler = require('./events/interactionCreate');
 const guildMemberUpdateHandler = require('./events/guildMemberUpdate');
 const { getConfig } = require('./lib/google-sheet/googleSheet.js');
-const fs = require('fs');
 const path = require('path');
 const { Collection } = require('discord.js');
 const VoiceSessionManager = require('./lib/utils/VoiceSessionManager');
 const restoreVoiceSessions = require('./lib/utils/restoreVoiceSessions');
 const createShutdownHandler = require('./lib/common/shutdown');
+const { loadCommands } = require('./lib/common/commands');
 const { getCurrentTime } = require('./lib/common/date.js');
 const { runHealthCheck } = require('./lib/common/healthCheck');
 
@@ -50,15 +50,8 @@ client.commands = new Collection();
 client.voiceManager = new VoiceSessionManager();
 
 // Load command files
-const commandsPath = path.join(__dirname, 'commands');
-const commandFiles = fs.readdirSync(commandsPath).filter(file => file.endsWith('.js'));
-
-for (const file of commandFiles) {
-  const filePath = path.join(commandsPath, file);
-  const command = require(filePath);
-  if ('name' in command && 'execute' in command) {
-    client.commands.set(command.name, command);
-  }
+for (const command of loadCommands(path.join(__dirname, 'commands'))) {
+  client.commands.set(command.name, command);
 }
 
 client.on('ready', async () => {

@@ -33,6 +33,13 @@ npm start         # 本機執行（需要 .env）
 - 在 Sheet 上看到的時間字串會被 Google Sheets 自動重新格式化，**不是 bot 寫入的原始值**。要看原始值看 bot 的 console log。
 - 測試 Google 這一層時，只模擬 `google-spreadsheet` 這個外部邊界；handler 的測試模擬 `googleSheet.js`。用 `mockReset()` 而不是只靠 `clearAllMocks()`，後者不會清掉 `mockReturnValue`。
 
+## 斜線指令
+
+- **指令名稱用英文**（好打，例如 `who-is-online`），**說明與選項說明用繁體中文**；選項的選擇項顯示中文、內部值用英文。
+- 指令的名稱、說明、選項與 `execute` 都放在 `commands/` 底下的同一個檔案。**不要在別處再寫一份定義**：註冊腳本（`scripts/deploy-commands.js`）從這些檔案自動產生。
+- **定義有一個不合法，Discord 會整批拒絕註冊，而容器是先註冊再啟動 bot（`&&`），bot 會起不來。** `tests/commands.test.js` 會檢查每個指令的名稱與長度限制，新增指令後要確認它通過。
+- 查詢類的指令一律 `ephemeral` 回覆，並檢查 `USER_ID`（沒設定時所有人都不允許）。回覆內容不能是空字串。
+
 ## 部署與正式環境
 
 - **部署是手動觸發 CD**：GitHub Actions 的 `CD (Build and Deploy)`，Branch 選 `develop`，環境 `PROD`。不是推到 `main` 自動觸發。

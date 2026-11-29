@@ -16,7 +16,13 @@
 
 每一列都有「給人看」的欄位（名稱、本地時間、文字描述）和「給程式看」的欄位（事件類型、頻道 ID、UTC 時間、JSON）。詳見[資料格式規格](docs/specs/event-log.md)。
 
-另有兩個斜線指令：`/ping`（確認 bot 還活著）、`/mnick`（設定想要的暱稱，只有 `USER_ID` 那位能用）。
+斜線指令（名稱是英文、說明是中文，**回覆都只有下指令的人看得到**，除了 `/ping` 以外只有 `USER_ID` 那位能用）：
+
+| 指令 | 用途 |
+|---|---|
+| `/ping` | 確認 bot 還活著 |
+| `/who-is-online` | 查看現在誰在語音頻道、在哪個頻道、已停留多久 |
+| `/mnick` | 設定想要的暱稱，被改掉時自動改回來 |
 
 ## 文件導覽
 
@@ -50,7 +56,7 @@ npm start                # 啟動 bot
 | `GOOGLE_SERVICE_ACCOUNT_EMAIL` | ✅ | Google 服務帳號 email |
 | `GOOGLE_PRIVATE_KEY` | ✅ | 服務帳號私鑰（換行寫成 `\n`） |
 | `GOOGLE_SHEET_ID` | ✅ | 試算表 ID |
-| `USER_ID` | ✅ | 被監控、可使用 `/mnick` 的使用者 ID。**沒設定 bot 會在啟動檢查時直接結束** |
+| `USER_ID` | ✅ | 被監控、可使用 `/mnick` 與 `/who-is-online` 的使用者 ID。**沒設定 bot 會在啟動檢查時直接結束** |
 | `NICKNAME` | | 想要的暱稱（`Config` 分頁沒有時的備用值） |
 | `USER_TOKEN` | | 只有「暱稱被改掉時自動改回去」會用到。這是**使用者帳號**的 token，違反 Discord 服務條款、有帳號風險（見 [#34](https://github.com/Wetshirt/discord-monitor/issues/34)）。不設定這個功能就無法使用，其他功能不受影響 |
 
