@@ -1,46 +1,66 @@
 # Project Context: Discord Monitor
 
 ## Overview
-`discord-monitor` is a specialized Discord bot designed to track user activities and log them in real-time to a Google Spreadsheet. It serves as a bridge between Discord's event stream and external data analysis tools (Google Sheets).
+`discord-monitor` is a Discord bot that records what happens on a server (voice activity, messages, reactions, deletions, nickname changes) into a Google Sheet, so the data can be viewed, analysed and, later, handed to an AI. It is maintained by one person and developed with AI assistance.
+
+For how the pieces fit together see [docs/Architecture.md](docs/Architecture.md). For the exact data and behaviour contracts see [docs/specs/](docs/specs/). For why things are the way they are see [docs/adr/](docs/adr/).
 
 ## Core Purpose
-The bot aims to provide detailed logging of:
-- **Voice State**: When users join, leave, or move between voice channels.
-- **Message Activity**: When users send messages (tracking frequency/timing, not necessarily content).
-- **Interaction Logging**: Tracking how users interact with the bot via slash commands.
-- **Data Persistence**: Ensuring all events are recorded with accurate timestamps in a structured format for long-term monitoring.
+- **Record**: every relevant Discord event becomes one row, with a stable ID-based identity and a UTC timestamp.
+- **Understand**: answer questions such as "who was in which channel", "weekly voice hours per person", "which hours are busiest", "who changed their nickname", "what was deleted".
+- **Keep the raw events**: durations and sessions are derived from events, never stored as facts.
 
 ## Tech Stack
-- **Runtime**: Node.js (v18.16.0+)
-- **Library**: `discord.js` (v14.9.0) - Core Discord integration.
-- **Database/Storage**: `google-spreadsheet` (v4.1.4) & `google-auth-library` (v9.15.1).
-- **Automation**: Docker support for containerized deployment.
-- **Utilities**: `axios` for potential external API calls, `dotenv` for configuration.
+- **Runtime**: Node.js 18 (the production image is `node:18.20.2`).
+- **Discord**: `discord.js` v14.
+- **Storage**: Google Sheets via `google-spreadsheet` v4 and `google-auth-library`. A database is planned (see Roadmap).
+- **Tests**: Jest. **Lint**: ESLint.
+- **Deployment**: Docker image built by GitHub Actions, pushed to a self-hosted Harbor registry, run on one server.
+- **Utilities**: `axios` (nickname change), `dotenv`.
 
 ## Project Structure
-- `index.js`: Entry point, initializes Discord client and event listeners.
-- `events/`: Event handlers for Discord gateway events (e.g., `voiceStateUpdate`, `messageCreate`).
-- `lib/`:
-    - `google-sheet/`: Logic for interacting with Google Sheets API (updating rows, logging info).
-    - `common/`: Shared utilities like date formatting.
-    - `user-name/`: (To be explored) Likely handles user display name normalization.
-- `scripts/`: Deployment scripts for slash commands.
-- `docs/`: Architecture diagrams and detailed system documentation.
+- `index.js`: entry point. Creates the client, registers event handlers, restores voice sessions on `ready`, handles SIGTERM/SIGINT.
+- `events/`: one handler per Discord event (`voiceStateUpdate`, `messageCreate`, `messageDelete`, `messageReactionAdd`, `guildMemberUpdate`, `interactionCreate`).
+- `commands/`: slash commands (`ping`, `mnick`).
+- `lib/event-log/`: `logEvent` (the only way to write a log row) and `buildStructuredFields`.
+- `lib/google-sheet/`: everything that talks to Google Sheets.
+- `lib/utils/`: `VoiceSessionManager`, `restoreVoiceSessions`, `closeVoiceSessions`, time utilities.
+- `lib/common/`: date formatting, startup health check, graceful shutdown.
+- `lib/user-name/`: changing a member's nickname through the Discord API.
+- `scripts/`: registers slash commands.
+- `logout.js`: helper that logs the bot in and straight out, for when it does not go offline by itself.
+- `docs/`: `Architecture.md`, `specs/` (behaviour contracts), `adr/` (decisions).
+- `tests/`: Jest tests.
 
 ## Domain Language
-- **Monitor**: The process of listening to Discord events and recording them.
-- **Log Entry**: A single record in the Google Sheet (Id, Username, Timestamp, Action).
-- **Voice State**: The current status of a user in a voice channel (Joined/Left).
-- **Slash Command**: Modern Discord interaction model used for bot control.
+- **Event**: something that happened on Discord that we record (a join, a deleted message…). Each has an `event_type`.
+- **Log row**: one row in the log sheet. Has the *legacy columns* (`id`, `username`, `online`, `action`) and the *structured fields*.
+- **Structured fields**: `event_type`, `channel_id`, `ts_utc`, `payload`. Added next to the legacy columns; see ADR 0001.
+- **Dual-write**: writing both the legacy columns and the structured fields for the same event, with the legacy columns unchanged.
+- **Session**: one stay in a voice channel, from joining to leaving. Kept in memory, keyed by user ID. Moving between channels does not end it.
+- **Approximate session**: a session that started at a bot restart instead of the real join time. Its duration means "at least this long" and is flagged with `approx`.
+- **Interrupted session**: a session cut short because the bot is shutting down. Recorded as `session_interrupted`.
+- **Monitor**: the bot listening to Discord events and recording them.
+- **Monitored user**: the one account (`USER_ID`) whose nickname the bot changes back.
+- **Slash command**: Discord's interaction model for controlling the bot.
 
 ## Guiding Principles
-- **Reliability**: Ensure the bot stays online and handles connection drops gracefully.
-- **Data Integrity**: Every relevant Discord event should be accurately reflected in the Google Sheet.
-- **Transparency**: Clear console logging for monitoring bot performance locally.
-- **Scalability**: The system should allow easy addition of new event monitors (e.g., presence changes, reactions).
+- **Raw events are the truth.** Derived values (durations, "who is where now") are computed from events, not stored.
+- **Identify by ID, order by UTC.** Names and local time strings are for humans only.
+- **Never lose the process.** A failed write is logged, never thrown; an unhandled rejection kills every in-memory session. All writes go through `logEvent`.
+- **Don't collect message text.**
+- **Data that is not collected today can never be recovered.** Prefer recording more structure early.
+- **Behaviour changes update the spec in the same PR.**
 
-## Current Roadmap / Goals
-1. **Dynamic Sheet Control**: Allow switching between different sheets or tabs dynamically.
-2. **Auto-Restart**: Implement robust reconnection logic for both Discord and Google Sheets.
-3. **Advanced User Tracking**: Improve the logic for tracking user state transitions to avoid redundant or missed logs.
-4. **Command Expansion**: Build out more slash commands to query or manage the monitoring status.
+## Roadmap
+Tracked as GitHub milestones. Done: slash commands, nickname monitoring, dynamic config from the `Config` sheet, startup health check, structured event log (M1), voice session fixes (M2, in observation: #18).
+
+| Milestone | Goal | Status |
+|---|---|---|
+| M1 Structured events | Structured fields on every event, dual-write | Done |
+| M2 Voice session fixes | Restart recovery, shutdown wrap-up, moves | Done, observing for a week (#18) |
+| M3 Specs and process | Specs, ADRs, `CLAUDE.md` | In progress |
+| M4 Storage abstraction | Handlers stop depending on `googleSheet.js` (#22) | Next |
+| M5 Database and analysis | SQLite/Postgres, Metabase/Grafana, read-only views for AI (#23–#28) | Planned |
+
+Open risks and known gaps: #32 (deletes of uncached messages are not logged), #34 (nickname changing uses a user-account token, which Discord's terms forbid).
