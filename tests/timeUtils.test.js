@@ -29,6 +29,11 @@ describe('Time Utilities', () => {
     expect(duration).toBe('0 小時 0 分鐘 0 秒');
   });
 
+  test('should parse the format produced by toLocaleString (no space after 上午/下午)', () => {
+    const duration = calculateDuration('2024/5/9 下午1:00:00', '2024/5/9 下午2:30:45');
+    expect(duration).toBe('1 小時 30 分鐘 45 秒');
+  });
+
   test('should handle invalid date formats gracefully', () => {
     expect(() => calculateDuration('invalid', 'date')).toThrow();
   });
