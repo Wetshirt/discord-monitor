@@ -1,0 +1,138 @@
+const restoreVoiceSessions = require('../lib/utils/restoreVoiceSessions');
+const voiceStateUpdate = require('../events/voiceStateUpdate');
+const VoiceSessionManager = require('../lib/utils/VoiceSessionManager');
+const { createLoggingInfo } = require('../lib/google-sheet/googleSheet.js');
+
+jest.mock('../lib/google-sheet/googleSheet.js');
+
+// 2026-11-29 18:00:00 in Asia/Taipei, the text format the bot really produces
+const BOT_START_TEXT = '2026/11/29 下午6:00:00';
+
+function makeClient(guildVoiceStates) {
+  const guilds = new Map();
+  Object.entries(guildVoiceStates).forEach(([guildId, voiceStates]) => {
+    guilds.set(guildId, {
+      id: guildId,
+      voiceStates: { cache: new Map(voiceStates.map((vs) => [vs.id, vs])) },
+    });
+  });
+  return { voiceManager: new VoiceSessionManager(), guilds: { cache: guilds } };
+}
+
+async function userLeaves(client, userId, channelId, guildId = 'guild-1') {
+  const member = { id: userId, nickname: `Nick-${userId}`, user: { username: userId } };
+  const guild = { id: guildId };
+  await voiceStateUpdate(
+    { channelId, member, guild, client },
+    { channelId: null, member, guild, client }
+  );
+}
+
+describe('restoreVoiceSessions', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  test('someone already in voice when the bot starts gets a duration, not N/A, when they leave', async () => {
+    const client = makeClient({ 'guild-1': [{ id: 'user1', channelId: 'channel-A' }] });
+
+    restoreVoiceSessions(client, BOT_START_TEXT);
+
+    jest.setSystemTime(new Date('2026-11-29T10:12:00.000Z')); // 18:12 Taipei
+    await userLeaves(client, 'user1', 'channel-A');
+
+    expect(createLoggingInfo).toHaveBeenCalledWith(
+      'user1',
+      'Nick-user1',
+      expect.any(String),
+      expect.stringContaining('Duration: 0 小時 12 分鐘 0 秒'),
+      expect.any(Object)
+    );
+  });
+
+  test('when nobody is in voice at startup, leaving later is still N/A (nothing was invented)', async () => {
+    const client = makeClient({
+      'guild-1': [{ id: 'user1', channelId: null }], // known to the cache but not connected
+      'guild-2': [],
+    });
+
+    restoreVoiceSessions(client, BOT_START_TEXT);
+
+    jest.setSystemTime(new Date('2026-11-29T10:12:00.000Z'));
+    await userLeaves(client, 'user1', 'channel-A');
+
+    expect(createLoggingInfo).toHaveBeenCalledWith(
+      'user1',
+      'Nick-user1',
+      expect.any(String),
+      'leave channel (Duration: N/A)',
+      expect.any(Object)
+    );
+  });
+
+  test('never overwrites a real session that is already being tracked', async () => {
+    const client = makeClient({ 'guild-1': [{ id: 'user1', channelId: 'channel-A' }] });
+    client.voiceManager.onJoin('user1', '2026/11/29 下午5:50:00'); // joined live, 10 min before the scan
+
+    restoreVoiceSessions(client, BOT_START_TEXT);
+
+    jest.setSystemTime(new Date('2026-11-29T10:12:00.000Z'));
+    await userLeaves(client, 'user1', 'channel-A');
+
+    expect(createLoggingInfo).toHaveBeenCalledWith(
+      'user1',
+      'Nick-user1',
+      expect.any(String),
+      expect.stringContaining('Duration: 0 小時 22 分鐘 0 秒'),
+      expect.any(Object)
+    );
+  });
+
+  test('a restored session leaves with an approximate duration, flagged in both the legacy text and the payload', async () => {
+    const client = makeClient({ 'guild-1': [{ id: 'user1', channelId: 'channel-A' }] });
+
+    restoreVoiceSessions(client, BOT_START_TEXT);
+
+    jest.setSystemTime(new Date('2026-11-29T10:12:00.000Z'));
+    await userLeaves(client, 'user1', 'channel-A');
+
+    expect(createLoggingInfo).toHaveBeenCalledWith(
+      'user1',
+      'Nick-user1',
+      expect.any(String),
+      'leave channel (Duration: 0 小時 12 分鐘 0 秒 (approx, bot restarted))',
+      expect.objectContaining({
+        event_type: 'voice_leave',
+        payload: JSON.stringify({ guild_id: 'guild-1', approx: true }),
+      })
+    );
+  });
+
+  test('the approximation applies to one session only: the next live session is exact', async () => {
+    const client = makeClient({ 'guild-1': [{ id: 'user1', channelId: 'channel-A' }] });
+    restoreVoiceSessions(client, BOT_START_TEXT);
+
+    jest.setSystemTime(new Date('2026-11-29T10:12:00.000Z'));
+    await userLeaves(client, 'user1', 'channel-A');
+
+    const member = { id: 'user1', nickname: 'Nick-user1', user: { username: 'user1' } };
+    const guild = { id: 'guild-1' };
+    await voiceStateUpdate({ channelId: null, client }, { channelId: 'channel-A', member, guild, client });
+    jest.setSystemTime(new Date('2026-11-29T10:42:00.000Z'));
+    createLoggingInfo.mockClear();
+    await userLeaves(client, 'user1', 'channel-A');
+
+    expect(createLoggingInfo).toHaveBeenCalledWith(
+      'user1',
+      'Nick-user1',
+      expect.any(String),
+      'leave channel (Duration: 0 小時 30 分鐘 0 秒)',
+      expect.objectContaining({ payload: JSON.stringify({ guild_id: 'guild-1' }) })
+    );
+  });
+});
