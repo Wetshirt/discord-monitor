@@ -22,7 +22,7 @@ For how the pieces fit together see [docs/Architecture.md](docs/Architecture.md)
 - `index.js`: entry point. Creates the client, registers event handlers, restores voice sessions on `ready`, handles SIGTERM/SIGINT.
 - `events/`: one handler per Discord event (`voiceStateUpdate`, `messageCreate`, `messageDelete`, `messageReactionAdd`, `guildMemberUpdate`, `interactionCreate`).
 - `commands/`: slash commands (`ping`, `mnick`, `who-is-online`, `voice-hours`). A command file holds its name, description, options and `execute`; the registration payload is generated from these files by `lib/common/commands.js`.
-- `lib/event-log/`: `logEvent` (the only way to write a log row), `buildStructuredFields`, and the derived tabs: `logSession` / `buildSessionRow` (the `sessions` tab) and `trackMember` (the `members` tab). See `docs/specs/derived-tabs.md`.
+- `lib/event-log/`: `logEvent` (the only way to write a log row), `buildStructuredFields`, and the derived tabs: `logSession` / `buildSessionRow` (the `sessions` tab) and `trackMember` and the roster sync (the `members` tab, which lists everybody on the server). See `docs/specs/derived-tabs.md`.
 - `lib/google-sheet/`: everything that talks to Google Sheets.
 - `lib/utils/`: `VoiceSessionManager`, `restoreVoiceSessions`, `closeVoiceSessions`, `voiceHours` (period ranges, summing and formatting for `/voice-hours`), time utilities.
 - `lib/common/`: date formatting, startup health check, graceful shutdown.
