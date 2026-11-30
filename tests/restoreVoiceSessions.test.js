@@ -262,3 +262,28 @@ describe('restoreVoiceSessions', () => {
     expect(trackMember).toHaveBeenCalledWith('user1', 'Nick-user1');
   });
 });
+
+describe('restoreVoiceSessions when one server is chosen', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env.MONITOR_GUILD_ID = 'guild-1';
+  });
+
+  afterEach(() => {
+    delete process.env.MONITOR_GUILD_ID;
+  });
+
+  test('only the people in that server get a session and a row; those in the test server are left alone', async () => {
+    const client = makeClient({
+      'guild-1': [{ id: 'user1', channelId: 'channel-A' }],
+      'guild-2': [{ id: 'user2', channelId: 'channel-Z' }],
+    });
+
+    await restoreVoiceSessions(client, BOT_START);
+
+    expect(client.voiceManager.peek('user1', '2026/11/29 下午6:05:00')).not.toBeNull();
+    expect(client.voiceManager.peek('user2', '2026/11/29 下午6:05:00')).toBeNull();
+    expect(createLoggingInfo).toHaveBeenCalledTimes(1);
+    expect(createLoggingInfo).toHaveBeenCalledWith('user1', expect.any(String), expect.any(String), expect.any(String), expect.any(Object));
+  });
+});

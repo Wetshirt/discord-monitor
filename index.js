@@ -19,6 +19,7 @@ const { syncServerRoster } = require('./lib/event-log/roster');
 const createShutdownHandler = require('./lib/common/shutdown');
 const { loadCommands } = require('./lib/common/commands');
 const { runHealthCheck } = require('./lib/common/healthCheck');
+const { onlyMonitored, guildOf, describeMonitoring } = require('./lib/common/monitoredGuild');
 
 // Run startup health checks
 (async () => {
@@ -58,6 +59,7 @@ for (const command of loadCommands(path.join(__dirname, 'commands'))) {
 
 client.on('ready', async () => {
   console.log(`Logged in as ${client.user.tag}!`);
+  console.log(describeMonitoring());
 
   // People already in voice have no session after a restart; start theirs now (approximate)
   try {
@@ -84,21 +86,22 @@ client.on('ready', async () => {
   }
 });
 
+// Only the chosen server (MONITOR_GUILD_ID) is recorded: each handler below is wrapped in `onlyMonitored`.
 // Triggered whenever a user’s voice state changes in any guild channel.
 // This includes joining, leaving, or moving between voice channels.
-client.on('voiceStateUpdate', voiceStateUpdateHandler);
+client.on('voiceStateUpdate', onlyMonitored(guildOf.voiceState, voiceStateUpdateHandler));
 
 // Triggered whenever a new message is created and sent in a text channel
 // (including DMs, if the bot has access).
-client.on('messageCreate', messageCreateHandler);
+client.on('messageCreate', onlyMonitored(guildOf.message, messageCreateHandler));
 
 // Triggered whenever a reaction is added to a message that the bot can access.
 // Handles both cached and partially cached messages.
-client.on('messageReactionAdd', messageReactionAddHandler);
+client.on('messageReactionAdd', onlyMonitored(guildOf.reaction, messageReactionAddHandler));
 
 // Triggered whenever a message is deleted in any channel the bot can access.
 // Used to detect and store deleted images from previously cached messages.
-client.on('messageDelete', messageDeleteHandler);
+client.on('messageDelete', onlyMonitored(guildOf.message, messageDeleteHandler));
 
 // Triggered whenever an interaction is created (slash commands, buttons, etc.)
 client.on('interactionCreate', (interaction) => {
@@ -107,11 +110,11 @@ client.on('interactionCreate', (interaction) => {
 });
 
 // Triggered whenever a guild member is updated (nickname changes, role changes, etc.)
-client.on('guildMemberUpdate', guildMemberUpdateHandler);
+client.on('guildMemberUpdate', onlyMonitored(guildOf.memberUpdate, guildMemberUpdateHandler));
 
 // Triggered when somebody joins or leaves the server: the members tab follows
-client.on('guildMemberAdd', guildMemberAddHandler);
-client.on('guildMemberRemove', guildMemberRemoveHandler);
+client.on('guildMemberAdd', onlyMonitored(guildOf.member, guildMemberAddHandler));
+client.on('guildMemberRemove', onlyMonitored(guildOf.member, guildMemberRemoveHandler));
 
 // `docker stop` sends SIGTERM: leave a trace of the running voice sessions before the process ends
 const shutdown = createShutdownHandler({ client });

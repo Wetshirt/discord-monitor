@@ -65,6 +65,7 @@ npm start         # 本機執行（需要 .env）
 - **node 必須是容器的 PID 1**（`Dockerfile` 用 `exec node index.js`），否則 `docker stop` 的 SIGTERM 到不了 bot，收尾不會執行。改 Dockerfile 的啟動指令要用 `docker exec monitor-service ps -e -o pid,ppid,args` 確認。
 - 容器以 `--stop-timeout 30` 與 `--dns 8.8.8.8 --dns 1.1.1.1` 啟動；主機的第一個 DNS 伺服器會逾時 5 秒。
 - **驗證收尾要手動 `docker stop`、先不要 `docker rm`**，不然 log 會消失。CD 正常部署時舊容器會立刻被移除。
+- **只記錄一個伺服器。** bot 同時在正式伺服器與測試伺服器時，`MONITOR_GUILD_ID` 決定記錄哪一個（CD 從 Secret `GUILD_ID` 帶入）。新增的事件處理器**一定要用 `onlyMonitored` 包起來**，要走訪伺服器請用 `monitoredGuilds(client)`，不要直接 `client.guilds.cache`，否則測試伺服器的資料會混進來（#57）。沒設定時記錄全部，所以忘了設定不會讓資料消失，只是測試資料會進來。
 - **只有一個語音頻道**，換頻道（`voice_move`）無法在正式環境實測，只有單元測試。
 - 伺服器有 2 GB 記憶體、沒有 swap，同機還有其他服務。
 

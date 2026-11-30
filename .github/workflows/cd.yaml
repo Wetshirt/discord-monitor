@@ -75,4 +75,5 @@ jobs:
               -e NICKNAME="${{ secrets.NICKNAME }}" \
               -e USER_ID="${{ secrets.USER_ID }}" \
               -e USER_TOKEN="${{ secrets.USER_TOKEN }}" \
+              -e MONITOR_GUILD_ID="${{ secrets.GUILD_ID }}" \
               ${{ secrets.REMOTE_HOST }}:80/discord-monitor/monitor:latest

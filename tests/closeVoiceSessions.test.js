@@ -127,3 +127,32 @@ describe('closeVoiceSessions', () => {
     }));
   });
 });
+
+describe('closeVoiceSessions when one server is chosen', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env.MONITOR_GUILD_ID = 'guild-1';
+  });
+
+  afterEach(() => {
+    delete process.env.MONITOR_GUILD_ID;
+  });
+
+  test('only that server is wrapped up: the other one writes no row, and its session is not ended', async () => {
+    const client = makeClient({
+      'guild-1': [makeVoiceState('user1', 'channel-A')],
+      'guild-2': [makeVoiceState('user2', 'channel-Z')],
+    });
+    const joined = { startedAt: new Date('2026-05-09T10:00:00.000Z') };
+    client.voiceManager.onJoin('user1', '2026/5/9 下午6:00:00', { ...joined, channelId: 'channel-A' });
+    client.voiceManager.onJoin('user2', '2026/5/9 下午6:00:00', { ...joined, channelId: 'channel-Z' });
+
+    await closeVoiceSessions(client, SHUTDOWN_AT);
+
+    expect(createLoggingInfo).toHaveBeenCalledTimes(1);
+    expect(createLoggingInfo.mock.calls[0][0]).toBe('user1');
+    expect(appendToTab).toHaveBeenCalledTimes(1);
+    expect(client.voiceManager.peek('user1', '2026/5/9 下午6:05:00')).toBeNull(); // ended
+    expect(client.voiceManager.peek('user2', '2026/5/9 下午6:05:00')).not.toBeNull(); // untouched
+  });
+});

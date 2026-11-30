@@ -124,3 +124,44 @@ describe('members joining and leaving', () => {
     expect(markMemberLeft).toHaveBeenCalledWith('old');
   });
 });
+
+describe('syncServerRoster when one server is chosen', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    syncRoster.mockResolvedValue({ added: 0, updated: 0, left: 0 });
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    process.env.MONITOR_GUILD_ID = 'guild-1';
+  });
+
+  afterEach(() => {
+    delete process.env.MONITOR_GUILD_ID;
+    jest.restoreAllMocks();
+  });
+
+  test('lists only that server, so the test server is not even asked and its members do not come in', async () => {
+    const main = makeGuild('guild-1', [discordMember('a'), discordMember('b')]);
+    const test = makeGuild('guild-2', [discordMember('test-account')]);
+
+    await syncServerRoster(clientOf(main, test));
+
+    expect(test.members.fetch).not.toHaveBeenCalled();
+    expect(syncRoster.mock.calls[0][0].map((m) => m.id)).toEqual(['a', 'b']);
+  });
+
+  test('a test server that cannot be listed no longer stops the sync of the real one', async () => {
+    const main = makeGuild('guild-1', [discordMember('a')]);
+    const test = makeGuild('guild-2', [], { failWith: 'timed out' });
+
+    await syncServerRoster(clientOf(main, test));
+
+    expect(syncRoster).toHaveBeenCalledTimes(1);
+  });
+
+  test('if the chosen server is not one the bot is in, nothing is synced, so nobody is marked as gone', async () => {
+    await syncServerRoster(clientOf(makeGuild('guild-2', [discordMember('x')])));
+
+    expect(syncRoster).not.toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalled();
+  });
+});
