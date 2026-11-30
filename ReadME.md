@@ -62,6 +62,7 @@ npm start                # 啟動 bot
 | `GOOGLE_SHEET_ID` | ✅ | 試算表 ID |
 | `USER_ID` | ✅ | 被監控、可使用 `/mnick` 與 `/who-is-online` 的使用者 ID。**沒設定 bot 會在啟動檢查時直接結束** |
 | `NICKNAME` | | 想要的暱稱（`Config` 分頁沒有時的備用值） |
+| `MONITOR_GUILD_ID` | | 只記錄這一個伺服器的 ID。**沒設定就記錄 bot 所在的每個伺服器**。bot 同時在測試用伺服器時請設定。CD 會從 GitHub Secret `GUILD_ID` 帶進來；斜線指令的註冊腳本用的是另一個變數 `GUILD_ID`（兩者通常是同一個值） |
 | `USER_TOKEN` | | 只有「暱稱被改掉時自動改回去」會用到。這是**使用者帳號**的 token，違反 Discord 服務條款、有帳號風險（見 [#34](https://github.com/Wetshirt/discord-monitor/issues/34)）。不設定這個功能就無法使用，其他功能不受影響 |
 
 > ⚠️ 貼上 token 或金鑰時**不要帶換行或空白**。程式會 `trim`，但養成習慣可以少很多麻煩。
