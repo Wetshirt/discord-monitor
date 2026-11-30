@@ -129,4 +129,17 @@ describe('pullHistory', () => {
     expect(summary.channels.map((c) => c.id)).toEqual(['text', 'voice', 'news']);
     expect(rest.calls.map((c) => c.route).join(' ')).not.toMatch(/category|forum/);
   });
+
+  test('it counts the messages that came without any text, so a switched-off Message Content intent shows', async () => {
+    const withText = manyMessages('c1', 2);
+    const onlyImage = manyMessages('c1', 1, { content: '', attachments: [{ id: '1' }] });
+    const nothingAtAll = manyMessages('c1', 3, { content: '' });
+    const rest = createFakeRest([{ id: 'c1', messages: [...withText, ...onlyImage, ...nothingAtAll] }]);
+
+    const summary = await pullHistory({ rest, guildId: GUILD });
+
+    expect(summary.total).toBe(6);
+    expect(summary.withoutText).toBe(4);
+    expect(summary.withoutAnything).toBe(3);
+  });
 });

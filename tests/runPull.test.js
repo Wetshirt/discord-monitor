@@ -90,4 +90,17 @@ describe('runPull', () => {
     expect(text).not.toContain('3300000000000000001');
     expect(console.log.mock.calls.flat().join(' ')).not.toContain('SECRET');
   });
+
+  test('the output says how many messages came without text, and warns when it is nearly all of them', async () => {
+    const empty = manyMessages('c1', 9, { content: '' });
+    const summary = await runPull({ rest: createFakeRest([{ id: 'c1', messages: [...empty, ...manyMessages('c1', 1)] }]), dataDir: dir, apply: false });
+
+    const text = formatSummary(summary, { elapsedMs: 1000, apply: false });
+
+    expect(text).toMatch(/without text: 9/i);
+    expect(text).toMatch(/Message Content intent/);
+
+    const fine = await runPull({ rest: createFakeRest([{ id: 'c1', messages: [...manyMessages('c1', 9), ...manyMessages('c1', 1, { content: '' })] }]), dataDir: dir, apply: false });
+    expect(formatSummary(fine, { elapsedMs: 1000, apply: false })).not.toMatch(/Message Content intent/);
+  });
 });
