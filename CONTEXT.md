@@ -48,7 +48,7 @@ For how the pieces fit together see [docs/Architecture.md](docs/Architecture.md)
 - **Raw events are the truth.** Derived values (durations, "who is where now") are computed from events, not stored.
 - **Identify by ID, order by UTC.** Names and local time strings are for humans only.
 - **Never lose the process.** A failed write is logged, never thrown; an unhandled rejection kills every in-memory session. All writes go through `logEvent`.
-- **Don't collect message text.**
+- **The bot does not collect message text.** (Analysing chat content is a separate local script, see ADR 0004.)
 - **Data that is not collected today can never be recovered.** Prefer recording more structure early.
 - **Behaviour changes update the spec in the same PR.**
 
@@ -64,6 +64,7 @@ Analysis stays in Google Sheets for now ([ADR 0003](docs/adr/0003-sheet-first-an
 | M3 Specs and process | Specs, ADRs, `CLAUDE.md`, architecture doc | Done |
 | M4 Data foundation and commands | `session_restored` event, `sessions` and `members` tabs, then `/voice-hours`, `/who-is-online` and the other questions as commands | Next |
 | M5 Sheet dashboard and AI access | Dropdown controls, formulas, charts created through the Sheets API; a de-identified read-only tab for AI | In progress: the dashboard (#26) is built, then #27 and #28 |
+| M6 訊息內容分析 | 獨立腳本在維護者電腦上拉歷史訊息、換代號、送 AI 分析，結果只有維護者看得到；bot 本身仍不記錄文字（[ADR 0004](docs/adr/0004-message-content-analysis.md)） | 規劃中（#59、#60、#61） |
 | Deferred | Database, Grafana, storage abstraction (#22, #24, #25). Revisit when the triggers in ADR 0003 happen | Not planned |
 
 Open risks and known gaps: #32 (a delete of an uncached message is logged, but without author or attachments), #34 (nickname changing uses a user-account token, which Discord's terms forbid).
