@@ -64,7 +64,8 @@ Analysis stays in Google Sheets for now ([ADR 0003](docs/adr/0003-sheet-first-an
 | M3 Specs and process | Specs, ADRs, `CLAUDE.md`, architecture doc | Done |
 | M4 Data foundation and commands | `session_restored` event, `sessions` and `members` tabs, then `/voice-hours`, `/who-is-online` and the other questions as commands | Next |
 | M5 Sheet dashboard and AI access | Dropdown controls, formulas, charts created through the Sheets API; a de-identified read-only tab for AI | In progress: the dashboard (#26) is built, then #27 and #28 |
-| M6 訊息內容分析 | 獨立腳本在維護者電腦上拉歷史訊息、換代號、送 AI 分析，結果只有維護者看得到；bot 本身仍不記錄文字（[ADR 0004](docs/adr/0004-message-content-analysis.md)） | 規劃中（#59、#60、#61） |
+| M6 訊息內容分析 | 獨立腳本在維護者電腦上拉歷史訊息、換代號、送 AI 分析，結果只有維護者看得到；bot 本身仍不記錄文字（[ADR 0004](docs/adr/0004-message-content-analysis.md)） | 規劃中（#59、#60、#61、#63、#64） |
+| M7 Social Observatory 分析基礎 | 可重複執行的分析：先做語音資料品質檢查，再做不需要內容的分析；結果分三層存取（[ADR 0005](docs/adr/0005-three-access-tiers.md)），目前只做私人層 | 規劃中（#65、#66、#67） |
 | Deferred | Database, Grafana, storage abstraction (#22, #24, #25). Revisit when the triggers in ADR 0003 happen | Not planned |
 
 Open risks and known gaps: #32 (a delete of an uncached message is logged, but without author or attachments), #34 (nickname changing uses a user-account token, which Discord's terms forbid).
