@@ -273,6 +273,7 @@ flowchart TB
 | 位置 | 內容 | 生命週期 |
 |---|---|---|
 | **Google Sheet 第 2 個分頁** | 事件 log，每個事件一列 | 永久，**這是主要的資料** |
+| Google Sheet 的 `儀表板` 分頁 | **出席月曆與時數排行**，全是公式，由 `scripts/build-dashboard.js` 建立，可隨時刪掉重建（見 [dashboard.md](dashboard.md)）。**一定在最後面**，bot 靠位置讀前兩個分頁 | 永久，但沒有任何原始資料 |
 | Google Sheet 的 `sessions`、`members` 分頁 | **衍生分頁**：每次語音停留一列、使用者 ID 對應最新名稱。bot 自動建立 | 永久，但**可隨時刪除並從事件重算**（見 [derived-tabs.md](specs/derived-tabs.md)） |
 | Google Sheet 第 1 個分頁 | 每次進出語音的「最後連線」 | 永久 |
 | Google Sheet 的 `Config` 分頁 | 想要的暱稱 | 永久 |

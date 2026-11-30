@@ -27,7 +27,7 @@ For how the pieces fit together see [docs/Architecture.md](docs/Architecture.md)
 - `lib/utils/`: `VoiceSessionManager`, `restoreVoiceSessions`, `closeVoiceSessions`, `voiceHours` (period ranges, summing and formatting for `/voice-hours`), time utilities.
 - `lib/common/`: date formatting, startup health check, graceful shutdown.
 - `lib/user-name/`: changing a member's nickname through the Discord API.
-- `scripts/`: registers slash commands.
+- `scripts/`: registers slash commands, and the dashboard: `build-dashboard.js` (builds the `儀表板` tab) and `check-dashboard.js` (recomputes everything from the raw data and compares). See `docs/dashboard.md`.
 - `logout.js`: helper that logs the bot in and straight out, for when it does not go offline by itself.
 - `docs/`: `Architecture.md`, `specs/` (behaviour contracts), `adr/` (decisions).
 - `tests/`: Jest tests.
@@ -63,7 +63,7 @@ Analysis stays in Google Sheets for now ([ADR 0003](docs/adr/0003-sheet-first-an
 | M2 Voice session fixes | Restart recovery, shutdown wrap-up, moves | Done, observing (#18) |
 | M3 Specs and process | Specs, ADRs, `CLAUDE.md`, architecture doc | Done |
 | M4 Data foundation and commands | `session_restored` event, `sessions` and `members` tabs, then `/voice-hours`, `/who-is-online` and the other questions as commands | Next |
-| M5 Sheet dashboard and AI access | Dropdown controls, formulas, charts created through the Sheets API; a de-identified read-only tab for AI | Planned |
+| M5 Sheet dashboard and AI access | Dropdown controls, formulas, charts created through the Sheets API; a de-identified read-only tab for AI | In progress: the dashboard (#26) is built, then #27 and #28 |
 | Deferred | Database, Grafana, storage abstraction (#22, #24, #25). Revisit when the triggers in ADR 0003 happen | Not planned |
 
 Open risks and known gaps: #32 (a delete of an uncached message is logged, but without author or attachments), #34 (nickname changing uses a user-account token, which Discord's terms forbid).
