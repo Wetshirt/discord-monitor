@@ -24,3 +24,5 @@
 | [0001](0001-event-log-format.md) | 事件採 event log 格式（結構化、用 ID、UTC） | 已採用 |
 | [0002](0002-lightweight-spec-process.md) | 不引入 OpenSpec，採用輕量 spec、ADR 與 issue | 已採用 |
 | [0003](0003-sheet-first-analytics.md) | 分析先留在 Google Sheet，資料庫延後 | 已採用 |
+| [0004](0004-message-content-analysis.md) | 訊息內容分析由獨立腳本在維護者的電腦上執行，bot 本身仍不記錄文字 | 已採用 |
+| [0005](0005-three-access-tiers.md) | 分析結果分成三層存取：私人、個人、共用 | 已採用（只決定原則） |

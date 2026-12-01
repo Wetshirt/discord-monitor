@@ -26,7 +26,7 @@ npm start         # 本機執行（需要 .env）
 - **衍生分頁（`sessions`、`members`）一律透過 `logSession`、`trackMember` 寫**，它們和 `logEvent` 一樣絕不丟例外。這兩張是衍生資料，**可以隨時從原始事件重算**，不要把它們當成真相，也不要在別處依賴它們的順序。
 - **結構化欄位用 `buildStructuredFields`**，`online` 與 `ts_utc` 必須由**同一個 `Date`** 產生。
 - **識別一律用 ID，時間一律用 `ts_utc`（UTC ISO 8601）。** 名稱與 `online` 只給人看。
-- **不記錄訊息文字內容**，測試也要斷言這一點。
+- **bot 不記錄訊息文字內容**，測試也要斷言這一點。分析聊天內容的需求由**獨立腳本在維護者的電腦上**做（[ADR 0004](docs/adr/0004-message-content-analysis.md)，#59 到 #61）：原文只放本機、送外部 AI 前換成代號、結果只有維護者看得到。不要把文字加進 bot 的事件 log、Sheet 或 VPS。
 - **時長是衍生資料**，不放進 `payload`。近似值用 `payload.approx` 判斷，不要解析 `action` 文字。
 - `toLocaleString('zh-TW')` 的輸出是 `2026/11/29 下午6:36:11`，**「下午」後面沒有空格**。`parseDateTime` 兩種都要接受。測試資料請用真實格式。
 - **環境變數與 secret 使用前要 `.trim()`**。貼進 GitHub Secrets 常會多一個換行，axios 會因此拒絕送出請求（`Invalid character in header content`）。
