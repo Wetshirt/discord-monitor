@@ -68,6 +68,19 @@ describe('analyzeVoice', () => {
       expect(result).toEqual(expect.objectContaining({ interrupted: 1, interruptedNoReturn: 1, interruptedThenBroken: 0 }));
     });
 
+    test('every interruption ends up in one of the groups, also when the same person is interrupted again before coming back', () => {
+      const result = all([
+        ev('a', 'voice_join', 1), ev('a', 'session_interrupted', 2),
+        ev('a', 'session_interrupted', 3), // again, with nothing in between
+        ev('b', 'voice_join', 4), ev('b', 'session_interrupted', 5), ev('b', 'session_restored', 6),
+      ]);
+
+      const grouped = result.interruptedThenRestored + result.interruptedThenRejoined + result.interruptedThenBroken + result.interruptedNoReturn;
+      expect(result.interrupted).toBe(3);
+      expect(grouped).toBe(3);
+      expect(result.interruptedNoReturn).toBe(2);
+    });
+
     test('a restore for somebody who was already in voice, and an interruption for somebody who was not, are counted as odd', () => {
       expect(all([ev('a', 'voice_join', 1), ev('a', 'session_restored', 2)]).restoredWhileIn).toBe(1);
       expect(all([ev('a', 'session_interrupted', 1)]).interruptedWhileOut).toBe(1);

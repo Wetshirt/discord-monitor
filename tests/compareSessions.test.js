@@ -67,4 +67,21 @@ describe('compareSessions', () => {
 
     expect(compareSessions(events, broken)).toEqual(expect.objectContaining({ unreadableRows: 1, extraInTab: 0, inTab: 1 }));
   });
+
+  test('stays that ended before the first row of the tab are not compared: the tab did not exist yet, so nothing was lost', () => {
+    const events = [
+      ev('a', 'voice_join', at(1)), ev('a', 'voice_leave', at(2)), // before the tab existed
+      ev('a', 'voice_join', at(10)), ev('a', 'voice_leave', at(12)),
+    ];
+
+    const result = compareSessions(events, [row('a', at(10), at(12))]);
+
+    expect(result).toEqual(expect.objectContaining({ beforeTab: 1, fromEvents: 1, matched: 1, missingInTab: 0 }));
+  });
+
+  test('with an empty tab there is no way to tell when it began, so every stay counts as lost', () => {
+    const events = [ev('a', 'voice_join', at(1)), ev('a', 'voice_leave', at(2))];
+
+    expect(compareSessions(events, [])).toEqual(expect.objectContaining({ beforeTab: 0, missingInTab: 1 }));
+  });
 });
