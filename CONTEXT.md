@@ -27,7 +27,7 @@ For how the pieces fit together see [docs/Architecture.md](docs/Architecture.md)
 - `lib/utils/`: `VoiceSessionManager`, `restoreVoiceSessions`, `closeVoiceSessions`, `voiceHours` (period ranges, summing and formatting for `/voice-hours`), time utilities.
 - `lib/common/`: date formatting, startup health check, graceful shutdown.
 - `lib/user-name/`: changing a member's nickname through the Discord API.
-- `scripts/`: registers slash commands; `pull-history.js` (pulls the chat history onto the maintainer's computer for analysis, see `docs/specs/history-pull.md`, not part of the bot); `check-voice-quality.js` (read-only check of how well the voice events hang together, see `docs/specs/voice-quality.md`); and the dashboard: `build-dashboard.js` (builds the `儀表板` tab) and `check-dashboard.js` (recomputes everything from the raw data and compares). See `docs/dashboard.md`.
+- `scripts/`: registers slash commands; `pull-history.js` (pulls the chat history onto the maintainer's computer for analysis, see `docs/specs/history-pull.md`, not part of the bot); `run-analysis.js` (runs a repeatable analysis on the event log and keeps a private result file, see `docs/specs/analytics.md`); `check-voice-quality.js` (read-only check of how well the voice events hang together, see `docs/specs/voice-quality.md`); and the dashboard: `build-dashboard.js` (builds the `儀表板` tab) and `check-dashboard.js` (recomputes everything from the raw data and compares). See `docs/dashboard.md`.
 - `logout.js`: helper that logs the bot in and straight out, for when it does not go offline by itself.
 - `docs/`: `Architecture.md`, `specs/` (behaviour contracts), `adr/` (decisions).
 - `tests/`: Jest tests.
