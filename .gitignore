@@ -3,3 +3,6 @@ node_modules/
 .env.test
 .gitignore
 .agents/
+
+# messages pulled for analysis (ADR 0004): never commit what people wrote
+data/
