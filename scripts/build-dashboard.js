@@ -35,10 +35,14 @@ const apply = process.argv.includes('--apply');
 const ignoreTimeZone = process.argv.includes('--ignore-timezone');
 
 /** Every formula, as plain data, so the layout can be read in one place */
-function buildCells({ first, now }) {
+function buildCells({ log, now }) {
   const S = quoteTab('sessions');
   const M = quoteTab('members');
-  const C = quoteTab(first);
+  // The event log (second tab): A id, B name, C online (a date-time), D action. Attendance is read from the
+  // rows that say somebody came IN. The connections tab (first) has a row for leaving too, so somebody who
+  // came in at 23:00 and left at 00:30 would have been marked on both days (#71).
+  const L = quoteTab(log);
+  const CAME_IN = `${L}!D2:D,"enter channel"`;
   const lastRoster = ROSTER_ROWS + 1;
   const range = (col) => `$${col}$2:$${col}$${lastRoster}`;
 
@@ -61,10 +65,11 @@ function buildCells({ first, now }) {
 
   // first and last day of the chosen month
   const firstOfMonth = 'DATE(REGEXEXTRACT($B$29,"(\\d{4})"),REGEXEXTRACT($B$29,"(\\d+) 月"),1)';
-  // the months the dropdown offers: from the month of the oldest connection up to this month, newest first
+  // the months the dropdown offers: from the month of the oldest time somebody came in up to this month, newest first
   const thisMonth = 'DATE(YEAR(TODAY()),MONTH(TODAY()),1)';
-  const oldest = `DATE(YEAR(MIN(${C}!C2:C)),MONTH(MIN(${C}!C2:C)),1)`;
-  const howMany = `IF(COUNT(${C}!C2:C)=0,1,DATEDIF(${oldest},${thisMonth},"M")+1)`;
+  const oldestIn = `MINIFS(${L}!C2:C,${CAME_IN})`;
+  const oldest = `DATE(YEAR(${oldestIn}),MONTH(${oldestIn}),1)`;
+  const howMany = `IF(COUNTIFS(${CAME_IN},${L}!C2:C,">0")=0,1,DATEDIF(${oldest},${thisMonth},"M")+1)`;
   const monthDates = `EDATE(${thisMonth},-SEQUENCE(${howMany},1,0,1))`;
 
   const cells = {
@@ -93,7 +98,7 @@ function buildCells({ first, now }) {
     // ---- attendance calendar
     calTitle: [['出席月曆']],
     month: [['月份', monthLabel(now)]],
-    calNote: [['那天有進過語音頻道就標記。依這個月出席的天數由多到少排序，沒來過的排在最後；不含機器人。']],
+    calNote: [['那天有「進入」語音頻道就標記（只看進入，離開不算；晚上進來、隔天凌晨離開只算進來那一天）。依這個月出席的天數由多到少排序，沒來過的排在最後；不含機器人。']],
     calHeader: [['成員', '天數', ...Array.from({ length: 31 }, (_, i) => i + 1)]],
     calendar: Array.from({ length: CALENDAR_ROWS }, (_, i) => {
       const r = ROW.calFirst + i;
@@ -103,7 +108,7 @@ function buildCells({ first, now }) {
         ...Array.from({ length: 31 }, (_, d) => {
           const col = dayColumn(d + 1);
           const day = `($AX$2+${col}$${ROW.calHeader}-1)`;
-          return `=IF(OR($AJ${r}="",${col}$${ROW.calHeader}>DAY($AX$3)),"",IF(COUNTIFS(${C}!$A:$A,$AJ${r},${C}!$C:$C,">="&${day},${C}!$C:$C,"<"&(${day}+1))>0,1,""))`;
+          return `=IF(OR($AJ${r}="",${col}$${ROW.calHeader}>DAY($AX$3)),"",IF(COUNTIFS(${L}!$A:$A,$AJ${r},${L}!$D:$D,"enter channel",${L}!$C:$C,">="&${day},${L}!$C:$C,"<"&(${day}+1))>0,1,""))`;
         }),
       ];
     }),
@@ -113,8 +118,8 @@ function buildCells({ first, now }) {
     helpers: rosterRows,
     names,
     firstLast: [[`=${firstOfMonth}`], ['=EOMONTH(AX2,0)']],
-    // per person, on how many different days in the chosen month there is at least one row
-    daysPerPerson: [[`=IFERROR(QUERY(UNIQUE(FILTER({${C}!A2:A,ARRAYFORMULA(INT(${C}!C2:C))},${C}!C2:C<>"")),"select Col1, count(Col2) where Col2 >= "&$AX$2&" and Col2 <= "&$AX$3&" group by Col1 label count(Col2) ''",0),"")`]],
+    // per person, on how many different days in the chosen month they came in
+    daysPerPerson: [[`=IFERROR(QUERY(UNIQUE(FILTER({${L}!A2:A,ARRAYFORMULA(INT(${L}!C2:C))},${L}!C2:C<>"",${L}!D2:D="enter channel")),"select Col1, count(Col2) where Col2 >= "&$AX$2&" and Col2 <= "&$AX$3&" group by Col1 label count(Col2) ''",0),"")`]],
     // the people the calendar shows, most days first (ties by id)
     sorted: [[`=IFERROR(INDEX(SORT(FILTER({${range('AK')},${range('AL')}},${range('AM')}=TRUE),2,FALSE,1,TRUE),0,1),"")`]],
     memberList: [[`={"全部";FILTER(${range('AO')},${range('AO')}<>"")}`]],
@@ -145,6 +150,7 @@ async function main() {
   console.log(`  second tab (event log, read by position) : ${log && log.title}`);
 
   const problems = [];
+  if (!log) problems.push('there is no second tab: the dashboard reads the event log from it');
   if (!byTitle('sessions')) problems.push('the tab "sessions" is missing (the bot creates it when somebody leaves voice)');
   if (!byTitle('members')) problems.push('the tab "members" is missing (the bot creates it when it starts)');
   if (info.properties.timeZone !== 'Asia/Taipei' && !ignoreTimeZone) {
@@ -173,7 +179,7 @@ async function main() {
     throw new Error('The dashboard did not end up last, or the first two tabs moved. Stopping: the bot reads them by position.');
   }
 
-  const cells = buildCells({ first: first.title, now: new Date() });
+  const cells = buildCells({ log: log.title, now: new Date() });
   const at = (range) => `'${DASHBOARD}'!${range}`;
   await put(at('A1'), cells.title);
   await put(at('A4'), cells.hoursTitle);

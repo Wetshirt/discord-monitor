@@ -14,7 +14,7 @@ describe('sheet helpers', () => {
 
 describe('the cells of the dashboard', () => {
   const now = new Date('2026-11-29T10:00:00.000Z');
-  const cells = buildCells({ first: '連線時間', now });
+  const cells = buildCells({ log: '事件 log', now });
 
   test('the calendar has a row for each place on the page: a name, a total, and 31 days', () => {
     expect(cells.calendar).toHaveLength(CALENDAR_ROWS);
@@ -38,18 +38,38 @@ describe('the cells of the dashboard', () => {
     expect(cells.month).toEqual([['月份', '2026 年 11 月']]);
   });
 
-  test('formulas read the first tab by its name, so the bot position rule is never involved', () => {
+  test('formulas read the tabs by their names, so the bot position rule is never involved', () => {
     const all = JSON.stringify(cells);
 
-    expect(all).toContain('\'連線時間\'!');
+    expect(all).toContain('\'事件 log\'!');
     expect(all).toContain('\'sessions\'!');
     expect(all).toContain('\'members\'!');
   });
 
-  test('a first tab with a quote in its name still gives formulas that parse', () => {
-    const odd = buildCells({ first: 'Bob\'s log', now });
+  test('a log tab with a quote in its name still gives formulas that parse', () => {
+    const odd = buildCells({ log: 'Bob\'s log', now });
 
     expect(JSON.stringify(odd.calendar[0])).toContain('\'Bob\'\'s log\'!');
+  });
+
+  describe('attendance is coming in, nothing else (#71)', () => {
+    const dayCell = cells.calendar[0][2]; // the first day of the first person
+
+    test('a day is marked only by a row of the event log that says somebody came in', () => {
+      expect(dayCell).toContain('COUNTIFS(\'事件 log\'!$A:$A,$AJ33,\'事件 log\'!$D:$D,"enter channel",');
+    });
+
+    test('the connections tab is not read for attendance at all: it has a row for leaving too', () => {
+      expect(JSON.stringify(cells)).not.toContain('連線時間');
+    });
+
+    test('the number of days a person came is counted from the same rows', () => {
+      expect(cells.daysPerPerson[0][0]).toContain('\'事件 log\'!D2:D="enter channel"');
+    });
+
+    test('the months on offer start at the oldest time somebody came in', () => {
+      expect(cells.monthList[0][0]).toContain('MINIFS(\'事件 log\'!C2:C,\'事件 log\'!D2:D,"enter channel")');
+    });
   });
 
   test('every calculated cell is a formula, and nothing that is meant as text is one by accident', () => {
