@@ -4,7 +4,7 @@
  *   node scripts/check-dashboard.js
  *   docker exec monitor-service node scripts/check-dashboard.js     (on the server)
  *
- * It does not trust the formulas: it reads the connections, sessions and members tabs, works out
+ * It does not trust the formulas: it reads the event log, sessions and members tabs, works out
  * the ranking and the attendance calendar with the bot's own code, then changes the dropdowns one
  * after another and compares what the dashboard shows. The dropdowns are put back as they were.
  * Exits with 1 when anything is wrong.
@@ -14,6 +14,7 @@ const { createSheetsApi, quoteTab } = require('./lib/sheetsApi');
 const { periodRange, summarize } = require('../lib/utils/voiceHours');
 const { monthLabel, monthDates } = require('../lib/utils/monthLabel');
 const { DASHBOARD, PERIODS, ROW, CALENDAR_ROWS, FIRST_DAY_COLUMN } = require('./build-dashboard');
+const { joinDays } = require('./lib/attendance');
 
 const results = [];
 const check = (name, ok, detail = '') => {
@@ -23,9 +24,6 @@ const check = (name, ok, detail = '') => {
 
 const isTrue = (v) => v === true || String(v).trim().toUpperCase() === 'TRUE';
 const isFalse = (v) => v === false || String(v).trim().toUpperCase() === 'FALSE';
-// a sheet date-time is a number of days since 1899-12-30: the part before the point is the date
-// (25569 is the serial number of 1970-01-01)
-const dateOf = (serial) => new Date((Math.floor(serial) - 25569) * 86400000).toISOString().slice(0, 10);
 
 async function main() {
   const { api, put, get } = createSheetsApi({
@@ -42,20 +40,19 @@ async function main() {
     process.exit(1);
   }
   check('the dashboard is the last tab, so the bot still finds its first two tabs by position', tabs[tabs.length - 1].title === DASHBOARD);
-  const first = tabs[0].title;
+  const logTab = tabs[1].title; // the event log: attendance is the rows that say somebody came in
   const now = new Date();
   const D = quoteTab(DASHBOARD);
 
   // ---- the raw data, read the way a person would see it
-  const connections = (await get(`${quoteTab(first)}!A2:C`, 'UNFORMATTED_VALUE'))
-    .filter((r) => r[0] && typeof r[2] === 'number')
-    .map((r) => ({ id: String(r[0]), date: dateOf(r[2]) }));
+  // only coming IN counts: a leave after midnight must not make the next day count (#71)
+  const connections = joinDays(await get(`${quoteTab(logTab)}!A2:D`, 'UNFORMATTED_VALUE'));
   const sessionRows = (await get(`${quoteTab('sessions')}!A2:M`, 'FORMATTED_VALUE'))
     .map((r) => ({ user_id: r[0], date: r[10], hours: r[7], approx: r[8] }));
   const memberRows = (await get(`${quoteTab('members')}!A2:F`, 'FORMATTED_VALUE'))
     .filter((r) => r[0])
     .map((r) => ({ id: String(r[0]), name: r[1], isBot: isTrue(r[3]), inServer: r[5] }));
-  console.log(`Raw data: ${connections.length} connection rows, ${sessionRows.length} sessions, ${memberRows.length} members\n`);
+  console.log(`Raw data: ${connections.length} times somebody came in, ${sessionRows.length} sessions, ${memberRows.length} members\n`);
 
   const original = {
     period: (await get(`${D}!B${ROW.period}`))[0]?.[0],
@@ -105,7 +102,7 @@ async function main() {
     const offered = (await get(`${D}!AV2:AV100`)).map((r) => r[0]).filter(Boolean);
     const dates = connections.map((c) => c.date).sort();
     const oldestMonth = monthLabel(new Date(`${dates[0]}T12:00:00+08:00`));
-    check('the month list starts with this month and reaches back to the oldest connection',
+    check('the month list starts with this month and reaches back to the oldest time somebody came in',
       offered[0] === monthLabel(now) && offered[offered.length - 1] === oldestMonth, `${offered.length} months: ${offered[0]} ... ${offered[offered.length - 1]}`);
 
     // ---- attendance calendar: the newest months, cell by cell
